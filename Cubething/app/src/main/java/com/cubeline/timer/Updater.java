@@ -51,6 +51,10 @@ public class Updater {
         } catch (Exception e) { return 0; }
     }
 
+    String verName() {
+        try { return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; } catch (Exception e) { return "build " + installedBuild(); }
+    }
+
     /** manual = the person tapped "Check now": always answer, ignore "Later". */
     void check(final boolean manual) {
         if (busy) { if (manual) toast("Already checking…"); return; }
@@ -72,11 +76,11 @@ public class Updater {
                 final long b = build;
                 act.runOnUiThread(() -> {
                     busy = false;
-                    if (apk == null || b <= have) { if (manual) toast("You have the newest version (build " + have + ")"); return; }
+                    if (apk == null || b <= have) { if (manual) toast("You have the newest version (" + verName() + ")"); return; }
                     if (!manual && prefs.getLong("skip", -1) == b) return;
                     new AlertDialog.Builder(act)
                             .setTitle("Update available")
-                            .setMessage("Build " + b + " is out (you have build " + have + "). Download and install it now? Your times are kept.")
+                            .setMessage("Version 1." + String.format("%03d", b) + " is out (you have " + verName() + "). Download and install it now? Your times are kept.")
                             .setPositiveButton("Update", (d, w) -> download(apk))
                             .setNegativeButton("Later", (d, w) -> prefs.edit().putLong("skip", b).apply())
                             .show();
