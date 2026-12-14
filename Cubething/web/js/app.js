@@ -31,7 +31,7 @@ const BGP=[['#0f2027','#2c5364',160],['#141e30','#243b55',180],['#ff7e5f','#feb4
 const DEF={theme:'system',accent:0,acc1:'#3d6cff',acc2:'#5aa9ff',grad:true,
   bgMode:'none',bgColor:'#16181f',bgG1:'#0f2027',bgG2:'#2c5364',bgAng:160,bgDim:.25,bgBlur:0,bgText:'auto',
   insp:false,inspSec:15,inspDown:true,inspAlert:'voice',cancel:true,hold:.3,input:'timer',update:'realtime',prec:3,hideUI:true,haptic:true,awake:true,
-  tsize:1,ssize:1,scrFont:'mono',draw:true,showStats:true,showAfter:true,confirmDel:true,
+  tcol:'auto',tcolC:'#ffffff',tsize:1,ssize:1,scrFont:'mono',draw:true,showStats:true,showAfter:true,confirmDel:true,
   cardAvgs:'ao5 ao12 ao100',statAvgs:'mo3 ao5 ao12 ao25 ao50 ao100 ao1000',markBW:true,
   cur:null};
 let state=LS.get('cl.state',null);
@@ -131,9 +131,19 @@ function share(t){if(AB&&AB.share){AB.share(t);return}copy(t)}
 function saveFile(name,text){if(AB&&AB.saveFile){const r=AB.saveFile(name,text);toast(r?'Saved to Downloads: '+name:'Could not save the file');return}copy(text)}
 function pickFile(accept,cb,asData){const f=$('#fileIn');f.accept=accept;f.value='';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>cb(r.result,file);r.onerror=()=>toast('Could not read the file');asData?r.readAsDataURL(file):r.readAsText(file)};f.click()}
 let sheetStack=[];
-function openSheet(title,html,bind,opts={}){const sh=$('#sheet');clearTimeout(sheetT);const was=sh.classList.contains('on');sh.classList.toggle('swap',was);if(was)void sh.offsetWidth;sh.innerHTML=`<div class="sh-h">${opts.back?`<button class="btn sm" data-back>Back</button>`:'<span style="min-width:64px"></span>'}<h3>${esc(title)}</h3><button class="btn sm tint" data-close>Done</button></div>${html}`;sh.classList.add('on');$('#back').classList.add('on');sh.scrollTop=0;$('[data-close]',sh).onclick=closeSheet;const b=$('[data-back]',sh);if(b)b.onclick=opts.back;bind&&bind(sh)}
-let sheetT=0;function closeSheet(){const sh=$('#sheet');sh.classList.remove('on','swap');$('#back').classList.remove('on');clearTimeout(sheetT);sheetT=setTimeout(()=>{if(!sh.classList.contains('on'))sh.innerHTML=''},350);render()}
-$('#back').onclick=closeSheet;
+function openSheet(title,html,bind,opts={}){const sh=$('#sheet');clearTimeout(sheetT);const was=sh.classList.contains('on');sh.classList.toggle('swap',was);if(was)void sh.offsetWidth;sh.style.transform='';sh.innerHTML=`<div class="sh-h"><button class="grab" data-close aria-label="Close"><i></i></button><div class="sh-r">${opts.back?`<button class="btn sm" data-back>Back</button>`:'<span style="min-width:64px"></span>'}<h3>${esc(title)}</h3><span style="min-width:64px"></span></div></div>${html}`;sh.classList.add('on');$('#back').classList.add('on');sh.scrollTop=0;$('[data-close]',sh).onclick=closeSheet;const b=$('[data-back]',sh);if(b)b.onclick=opts.back;bind&&bind(sh)}
+let sheetT=0;function closeSheet(){const sh=$('#sheet');sh.style.transition='';sh.style.transform='';sh.classList.remove('on','swap');$('#back').classList.remove('on');clearTimeout(sheetT);sheetT=setTimeout(()=>{if(!sh.classList.contains('on'))sh.innerHTML=''},350);render()}
+/* close a sheet the way its own close button would (some sheets stop a timer or metronome first) */
+const dismissSheet=()=>{const c=$('#sheet [data-close]');if(c)c.click();else closeSheet()};
+$('#back').onclick=dismissSheet;
+/* pull the sheet down by its top bar to close it */
+{const sh=$('#sheet');let y0=null,dy=0,t0=0;
+  sh.addEventListener('pointerdown',e=>{const h=e.target.closest('.sh-h');if(!h||e.target.closest('button:not(.grab),input,select,textarea')||sh.scrollTop>0)return;y0=e.clientY;dy=0;t0=performance.now();sh.style.transition='none';try{h.setPointerCapture(e.pointerId)}catch(_){}});
+  sh.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
+  const end=()=>{if(y0==null)return;y0=null;sh.style.transition='';const fast=dy/(performance.now()-t0)>.6;if(dy>90||(fast&&dy>30))dismissSheet();else{sh.style.transform='';if(dy>6)sh.dataset.drag='1'}};
+  sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end);
+  sh.addEventListener('click',e=>{if(sh.dataset.drag&&e.target.closest('.grab')){e.stopPropagation();e.preventDefault()}delete sh.dataset.drag},true);
+}
 const sheetOpen=()=>$('#sheet').classList.contains('on')||$('#dlg').classList.contains('on');
 function pzIcon(pz){
   const n=CN[pz];
@@ -154,6 +164,7 @@ function applyTheme(){
   if(S.theme=='light'||S.theme=='dark')r.dataset.cl=S.theme;else delete r.dataset.cl;
   const[a,b]=S.accent=='custom'?[S.acc1,S.acc2]:(ACC[S.accent]||ACC[0]);
   r.style.setProperty('--ac',a);r.style.setProperty('--ac2',b);r.classList.toggle('flat',!S.grad);
+  if(S.tcol=='auto')document.body.style.removeProperty('--tc');else document.body.style.setProperty('--tc',S.tcol=='accent'?'var(--ac)':S.tcolC);
   r.style.setProperty('--ts',S.tsize);r.style.setProperty('--ss',S.ssize);r.style.setProperty('--scrf',S.scrFont=='sans'?'var(--sans)':'var(--mono)');
   const bl=$('#bgl'),dim=$('#bgdim'),app=$('#app');let on=S.bgMode!='none',l=.5;
   if(S.bgMode=='solid'){bl.style.background=S.bgColor;l=lum(S.bgColor)}
@@ -287,7 +298,7 @@ function renderTimer(){
   $('#pzName').textContent=(PZN[s.puzzle]||s.puzzle)+(sesTrain(s)?' · '+TRN[s.train]:'')+(s.type=='comp'?` · ${v.length%5+1}/5`:'');
   $('#banner').hidden=!timerOnly;
   $('#scr').textContent=timerOnly?'':curScr;$('#scr').style.whiteSpace=s.puzzle=='minx'?'pre-line':'normal';
-  $('.scrbar').style.visibility=timerOnly?'hidden':'visible';
+  $('.scrbar').classList.toggle('off',!!timerOnly);
   tEl.hidden=typing;$('#typeBox').hidden=!typing;
   if(T.st=='idle'){
     const last=v.find(x=>x.id==lastId);
@@ -612,6 +623,8 @@ function renderSettings(){
     ${AB?tog('awake','Keep screen on','The screen will not turn off while the app is open.'):''}
     ${tog('confirmDel','Confirm before deleting')}</div>`;
   else if(p=='display')h=back('Timer Display')+`<div class="grp">
+    ${seg('tcol','Timer colour',[['auto','Auto'],['accent','Accent'],['custom','Custom']],'Auto picks black or white to stand out from your background, also during inspection.')}
+    ${S.tcol=='custom'?`<div class="it"><div class="lb">Custom timer colour</div><input type="color" data-cl="tcolC" value="${S.tcolC}" aria-label="Timer colour"></div>`:''}
     ${range('tsize','Timer size',.6,1.6,.05)}${range('ssize','Scramble size',.7,1.8,.05)}
     ${seg('scrFont','Scramble font',[['mono','Monospace'],['sans','Regular']])}
     ${tog('hideUI','Hide everything while timing','Only the time is visible during a solve.')}
@@ -677,7 +690,7 @@ function render(){
 /* Android back button */
 window.onAndroidBack=function(){
   if($('#dlg').classList.contains('on')){$('#dlgN').click();return true}
-  if(sheetOpen()){const b=$('#sheet [data-back]');if(b)b.click();else closeSheet();return true}
+  if(sheetOpen()){const b=$('#sheet [data-back]');if(b)b.click();else dismissSheet();return true}
   if(T.st!='idle'){if(T.st=='inspect'||T.next=='runI')cancelInsp();return true}
   if(selMode){selMode=false;sel.clear();renderTimes();return true}
   if(ui.tab=='settings'&&ui.setPage){ui.setPage='';saveUI();renderSettings();return true}
