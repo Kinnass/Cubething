@@ -88,14 +88,33 @@ window.renderAlgs=function(){
   const d=$('#aDrill',el);if(d)d.onclick=()=>drill(set);
   if(!txt)$$('[data-c]',el).forEach(b=>b.onclick=()=>caseSheet(set,set.cases[+b.dataset.c]));
 };
+/* ---------- 3D cube: shared by the case sheet and the drill ---------- */
+const is3dSet=s=>!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
+const C3CTRL=`<div id="c3C" class="c3c"><button class="btn sm tint" id="c3R" aria-label="Back to the start">⟲</button><button class="btn sm tint" id="c3B" aria-label="Step back">◀</button><button class="btn sm pri" id="c3P" aria-label="Play the alg">▶</button><button class="btn sm tint" id="c3F" aria-label="Step forward">▶|</button><span class="mut" id="c3S"></span></div>`;
+const chipsOf=c3=>c3.moves.map(m=>`<span>${esc(m)}</span>`).join(' ');
+/* highlight the next move in the alg chips and update the play button and counter */
+function c3Mark(sh,c3,chips){if(!c3)return;const i=c3.index;if(chips)chips.querySelectorAll('span').forEach((e,j)=>{e.className=j<i?'dn':j==i?'on':''});
+  const p=$('#c3P',sh);if(p)p.textContent=c3.playing?'❚❚':'▶';const d=$('#c3S',sh);if(d)d.textContent=i>=c3.moves.length?(c3.solved()?'Solved!':''):(i+' / '+c3.moves.length)}
+function c3Wire(sh,get,mark){
+  $('#c3R',sh).onclick=()=>{const c=get();if(c){c.reset();mark()}};$('#c3B',sh).onclick=()=>{const c=get();if(c)c.step(-1)};$('#c3F',sh).onclick=()=>{const c=get();if(c)c.step(1)};
+  $('#c3P',sh).onclick=()=>{const c=get();if(c){c.toggle();mark()}}}
 function caseSheet(set,c){
-  const p=P(set,c),su=setupOf(set,c[1]);
-  openSheet(c[0],`<div style="display:grid;place-items:center;margin:4px 0 10px"><div style="width:min(70vw,230px)">${diagram(set,c[1])}</div></div>
-    <div class="sh-s">ALGORITHM</div><div class="scrl" style="font-size:17px">${esc(c[1])}</div>
+  const p=P(set,c),su=setupOf(set,c[1]),d3=is3dSet(set);let c3=null,v3=d3&&LS.get('cl.c3v','3d')=='3d';
+  openSheet(c[0],`${d3?`<div class="seg" id="cV" style="width:fit-content;margin:0 auto 6px"><button data-v="3d">3D</button><button data-v="2d">Diagram</button></div>`:''}
+    <div class="drill" id="cBox" style="margin:4px 0 10px"></div>
+    <div class="sh-s">ALGORITHM</div><div class="scrl" id="cA" style="font-size:17px">${esc(c[1])}</div>
     <div class="sh-s">SET UP THE CASE (FROM SOLVED)</div><div class="scrl">${esc(su)}</div>
     <div class="sh-s">STATUS</div><div class="seg" id="cS">${['New','Learning','Learned'].map((l,i)=>`<button data-s="${i}" class="${(p.s||0)==i?'on':''}">${l}</button>`).join('')}</div>
     ${p.n?`<p class="mut" style="font-size:14px">Drilled ${p.n} time${p.n==1?'':'s'} · best ${fmt(p.b)}${p.t&&p.t.length?' · last '+p.t.map(x=>fmt(x)).join(', '):''}</p>`:''}
     <div class="row" style="margin-top:14px"><button class="btn tint" id="cC">${I(IC.copy)}Copy alg</button></div>`,sh=>{
+    const box=$('#cBox',sh),A3=$('#cA',sh),mark=()=>c3Mark(sh,c3,A3);
+    function view(){if(c3){c3.destroy();c3=null}
+      $$('#cV button',sh).forEach(b=>b.classList.toggle('on',(b.dataset.v=='3d')==v3));
+      if(v3){box.innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag the cube to look around · play to watch the alg solve it</div>${C3CTRL}`;
+        try{c3=Cube3D($('.c3w',box),{n:pzOf(set),setup:invert(c[1]),alg:c[1],colors:k=>COL[Z2[k]]});c3.onStep(mark);A3.innerHTML=chipsOf(c3);A3.classList.add('mv');c3Wire(sh,()=>c3,mark);mark();return}catch(e){c3=null;v3=false}}
+      box.innerHTML=`<div style="width:min(70vw,230px)">${diagram(set,c[1])}</div>`;A3.classList.remove('mv');A3.textContent=c[1]}
+    $$('#cV button',sh).forEach(b=>b.onclick=()=>{v3=b.dataset.v=='3d';LS.set('cl.c3v',b.dataset.v);view()});
+    view();
     $$('#cS [data-s]',sh).forEach(b=>b.onclick=()=>{setP(set,c,{s:+b.dataset.s});$$('#cS button',sh).forEach(x=>x.classList.toggle('on',x==b));renderAlgs()});
     $('#cC',sh).onclick=()=>copy(c[1])});
 }
@@ -106,35 +125,32 @@ function drill(set){
   const pick=()=>{const w=pool.map(c=>{const s=P(set,c).s||0;return s==1?3:s==0?2:1});let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0]};
   const auf=()=>['',"U ","U' ","U2 "][Math.floor(Math.random()*4)];
   const isLL=['ll','pll','ll2'].includes(set.kind);
-  const is3d=(pzOf(set)>=2&&pzOf(set)<=7&&/^(222|333|444|555|666|777)/.test(set.ev)&&!['minx','text'].includes(set.kind))&&window.Cube3D;
+  const is3d=is3dSet(set);
   let c3=null;
   function show(sh){cur=pick();if(cur==last&&pool.length>1)cur=pick();last=cur;st='idle';
     const au=isLL?auf():'',su=au+setupOf(set,cur[1]);
     if(c3){c3.destroy();c3=null}
     if(is3d){$('#dCase',sh).innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag the cube to look around</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`;
-      try{c3=Cube3D($('.c3w',sh),{n:pzOf(set),setup:set.kind=='minx'?su:au+invert(cur[1]),alg:cur[1],colors:c=>COL[Z2[c]]});c3.onStep(i=>mark(sh,i))}catch(e){c3=null;$('#dCase',sh).innerHTML=`<div class="dg">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`}}
+      try{c3=Cube3D($('.c3w',sh),{n:pzOf(set),setup:set.kind=='minx'?su:au+invert(cur[1]),alg:cur[1],colors:c=>COL[Z2[c]]});c3.onStep(()=>mark(sh))}catch(e){c3=null;$('#dCase',sh).innerHTML=`<div class="dg">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`}}
     else $('#dCase',sh).innerHTML=`<div class="dg" style="width:min(62vw,220px)">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`;
     $('#dT',sh).textContent='0.00';$('#dR',sh).hidden=true;$('#dHint',sh).textContent='Tap the time to start, tap again to stop';}
-  /* the alg as move chips, the next move to play is highlighted */
-  function mark(sh,i){const r=$('#dRA',sh);if(!c3||!r)return;r.querySelectorAll('span').forEach((e,j)=>{e.className=j<i?'dn':j==i?'on':''});
-    const p=$('#c3P',sh);if(p)p.textContent=c3.playing?'❚❚':'▶';const d=$('#c3S',sh);if(d)d.textContent=i>=c3.moves.length?(c3.solved()?'Solved!':''):(i+' / '+c3.moves.length)}
+  const mark=sh=>c3Mark(sh,c3,$('#dRA',sh));
   const tick=sh=>{if(st!='run')return;$('#dT',sh).textContent=fmt(performance.now()-t0,2);raf=requestAnimationFrame(()=>tick(sh))};
   function tap(sh){
     if(st=='idle'){st='run';t0=performance.now();buzz(8);$('#dHint',sh).textContent='Solving…';tick(sh);return}
     if(st=='run'){st='done';cancelAnimationFrame(raf);const t=performance.now()-t0;$('#dT',sh).textContent=fmt(t,2);buzz(15);
       const p=P(set,cur);setP(set,cur,{n:(p.n||0)+1,b:p.b?Math.min(p.b,t):t,t:[t].concat(p.t||[]).slice(0,5),s:p.s||1});
-      $('#dR',sh).hidden=false;if(c3){$('#dRA',sh).innerHTML=c3.moves.map(m=>`<span>${esc(m)}</span>`).join(' ');$('#c3C',sh).hidden=false;mark(sh,c3.index)}else{$('#dRA',sh).textContent=cur[1];$('#c3C',sh).hidden=true}$('#dRN',sh).textContent=cur[0];$('#dHint',sh).textContent='';return}
+      $('#dR',sh).hidden=false;if(c3){$('#dRA',sh).innerHTML=chipsOf(c3);$('#c3C',sh).hidden=false;mark(sh)}else{$('#dRA',sh).textContent=cur[1];$('#c3C',sh).hidden=true}$('#dRN',sh).textContent=cur[0];$('#dHint',sh).textContent='';return}
     if(st=='done')show(sh)}
   openSheet('Drill · '+set.name,`<div class="drill"><div id="dCase" class="drill"></div>
     <button id="dT" aria-label="Drill timer">0.00</button><div class="mut" id="dHint" style="font-size:13px"></div>
     <div id="dR" hidden style="width:100%"><div class="mut" style="font-size:13px" id="dRN"></div><div class="reveal" id="dRA"></div>
-      <div id="c3C" class="c3c" hidden><button class="btn sm tint" id="c3R" aria-label="Back to the start">⟲</button><button class="btn sm tint" id="c3B" aria-label="Step back">◀</button><button class="btn sm pri" id="c3P" aria-label="Play the alg">▶</button><button class="btn sm tint" id="c3F" aria-label="Step forward">▶|</button><span class="mut" id="c3S"></span></div>
+      ${C3CTRL.replace('class="c3c"','class="c3c" hidden')}
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn tint" id="dL1">Still learning</button><button class="btn tint" id="dL2">Learned</button><button class="btn pri" id="dN">Next</button></div></div>
     <p class="mut" style="font-size:12px">${pool.length} case${pool.length==1?'':'s'} in this drill · cases you are learning come up more often</p></div>`,sh=>{
     const T=$('#dT',sh);T.onclick=()=>tap(sh);
     $('#dN',sh).onclick=()=>show(sh);
-    $('#c3R',sh).onclick=()=>c3&&c3.reset();$('#c3B',sh).onclick=()=>c3&&c3.step(-1);$('#c3F',sh).onclick=()=>c3&&c3.step(1);
-    $('#c3P',sh).onclick=()=>{if(c3){c3.toggle();mark(sh,c3.index)}};
+    c3Wire(sh,()=>c3,()=>mark(sh));
     $('#dL1',sh).onclick=()=>{setP(set,cur,{s:1});toast('Marked as learning');show(sh)};
     $('#dL2',sh).onclick=()=>{setP(set,cur,{s:2});toast('Marked as learned');show(sh)};
     const key=e=>{if(!$('#sheet').classList.contains('on')||!document.body.contains(T)){removeEventListener('keydown',key);return}if(e.code=='Space'){e.preventDefault();tap(sh)}};
