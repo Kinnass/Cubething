@@ -138,7 +138,7 @@ const dismissSheet=()=>{const c=$('#sheet [data-close]');if(c)c.click();else clo
 $('#back').onclick=dismissSheet;
 /* pull the sheet down to close it: by its top bar at any scroll position, or anywhere once it is scrolled to the top */
 {const sh=$('#sheet');let y0=null,dy=0,t0=0,bar=false,live=false;
-  const start=(y,target)=>{if(target.closest('input,select,textarea,button:not(.grab)'))return;bar=!!target.closest('.sh-h');if(!bar&&sh.scrollTop>0)return;y0=y;dy=0;t0=performance.now();live=false};
+  const start=(y,target)=>{if(target.closest('input,select,textarea,canvas,button:not(.grab)'))return;bar=!!target.closest('.sh-h');if(!bar&&sh.scrollTop>0)return;y0=y;dy=0;t0=performance.now();live=false};
   const move=(y,e)=>{if(y0==null)return;const d=y-y0;if(!live){if(d<6){if(d<-6)y0=null;return}if(!bar&&sh.scrollTop>0){y0=null;return}live=true;sh.style.transition='none'}
     dy=Math.max(0,d-6);sh.style.transform=`translateY(${dy}px)`;if(e&&e.cancelable)e.preventDefault()};
   const end=()=>{if(y0==null)return;y0=null;if(!live)return;live=false;sh.style.transition='';const fast=dy/(performance.now()-t0)>.6;

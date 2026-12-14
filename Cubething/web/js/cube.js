@@ -45,20 +45,22 @@ var FD={U:[1,1],D:[1,-1],R:[0,1],L:[0,-1],F:[2,1],B:[2,-1]};
 var COL={U:'#ffffff',D:'#ffd51f',F:'#19b84a',B:'#1f5fe0',R:'#e8352e',L:'#ff8a1f'};
 function r90(p,ax,s){var x=p[0],y=p[1],z=p[2];if(ax==0)return s>0?[x,-z,y]:[x,z,-y];if(ax==1)return s>0?[z,y,-x]:[-z,y,x];return s>0?[-y,x,z]:[y,-x,z]}
 function solvedCube(n){var h=n-1,st=[];for(var f of 'UDRLFB'){var a0=FD[f],ax=a0[0],s=a0[1];for(var i=0;i<n;i++)for(var j=0;j<n;j++){var a=-h+2*i,b=-h+2*j;var p=ax==0?[s*n,a,b]:ax==1?[a,s*n,b]:[a,b,s*n];var nm=[0,0,0];nm[ax]=s;st.push({p:p,nm:nm,c:f})}}return st}
+/* what one move does: rotate the pieces where test(point) holds, q quarter turns of r90(.,ax,sgn) */
+function moveSpec(n,m){
+  var r=String(m).match(/^(\d*)([URFDLBxyzMESurfdlb])(w?)(2'?|'|)$/);if(!r)return null;
+  var only=false,f=r[2],d=1,q=r[4]=="'"?3:r[4]?2:1;
+  if(f=='x'){f='R';d=n}else if(f=='y'){f='U';d=n}else if(f=='z'){f='F';d=n}
+  else if(f=='M'||f=='E'||f=='S'){var a=f=='M'?0:f=='E'?1:2;return {ax:a,sgn:f=='S'?-1:1,q:q,test:function(p){return p[a]==0}}}
+  else if(f==f.toLowerCase()){f=f.toUpperCase();d=2}
+  else if(r[3])d=r[1]?+r[1]:2;
+  else if(r[1]){d=+r[1];only=true}
+  var ax=FD[f][0],s=FD[f][1];
+  return {ax:ax,sgn:-s,q:q,test:function(p){var v=s*p[ax];return d>=n||v>=n+1-2*d&&!(only&&v>=n+3-2*d)}};
+}
 function applyMoves(st,n,scr){
-  for(var m of String(scr).split(/\s+/)){
-    var r=m.match(/^(\d*)([URFDLBxyzMESurfdlb])(w?)(2'?|'|)$/);if(!r)continue;
-    var only=false,f=r[2],d=1,slice=false,q=r[4]=="'"?3:r[4]?2:1,ax,s,rotSign;
-    if(f=='x'){f='R';d=n}else if(f=='y'){f='U';d=n}else if(f=='z'){f='F';d=n}
-    else if(f=='M'||f=='E'||f=='S'){slice=true}
-    else if(f==f.toLowerCase()){f=f.toUpperCase();d=2}
-    else if(r[3])d=r[1]?+r[1]:2;
-    else if(r[1]){d=+r[1];only=true}
-    if(slice){ax=f=='M'?0:f=='E'?1:2;rotSign=f=='S'?-1:1;
-      for(var k of st){if(k.p[ax]==0){for(var t=0;t<q;t++){k.p=r90(k.p,ax,rotSign);k.nm=r90(k.nm,ax,rotSign)}}}continue}
-    ax=FD[f][0];s=FD[f][1];
-    for(var k2 of st){var v=s*k2.p[ax];if(d>=n||v>=n+1-2*d&&!(only&&v>=n+3-2*d)){for(var t2=0;t2<q;t2++){k2.p=r90(k2.p,ax,-s);k2.nm=r90(k2.nm,ax,-s)}}}
-  }return st;
+  for(var m of String(scr).split(/\s+/)){var sp=moveSpec(n,m);if(!sp)continue;
+    for(var k of st)if(sp.test(k.p))for(var t=0;t<sp.q;t++){k.p=r90(k.p,sp.ax,sp.sgn);k.nm=r90(k.nm,sp.ax,sp.sgn)}}
+  return st;
 }
 function cubeState(n,scr){return applyMoves(solvedCube(n),n,scr)}
 function faceOf(nm){return nm[1]==1?'U':nm[1]==-1?'D':nm[2]==1?'F':nm[2]==-1?'B':nm[0]==1?'R':'L'}
@@ -273,4 +275,4 @@ function xcrossSolve(scr,face,slot,maxLen){
 }
 var OPP={U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
 
-if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube};
+if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};
