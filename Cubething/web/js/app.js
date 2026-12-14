@@ -136,13 +136,19 @@ let sheetT=0;function closeSheet(){const sh=$('#sheet');sh.style.transition='';s
 /* close a sheet the way its own close button would (some sheets stop a timer or metronome first) */
 const dismissSheet=()=>{const c=$('#sheet [data-close]');if(c)c.click();else closeSheet()};
 $('#back').onclick=dismissSheet;
-/* pull the sheet down by its top bar to close it */
-{const sh=$('#sheet');let y0=null,dy=0,t0=0;
-  sh.addEventListener('pointerdown',e=>{const h=e.target.closest('.sh-h');if(!h||e.target.closest('button:not(.grab),input,select,textarea')||sh.scrollTop>0)return;y0=e.clientY;dy=0;t0=performance.now();sh.style.transition='none';try{h.setPointerCapture(e.pointerId)}catch(_){}});
-  sh.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
-  const end=()=>{if(y0==null)return;y0=null;sh.style.transition='';const fast=dy/(performance.now()-t0)>.6;if(dy>90||(fast&&dy>30))dismissSheet();else{sh.style.transform='';if(dy>6)sh.dataset.drag='1'}};
-  sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end);
-  sh.addEventListener('click',e=>{if(sh.dataset.drag&&e.target.closest('.grab')){e.stopPropagation();e.preventDefault()}delete sh.dataset.drag},true);
+/* pull the sheet down to close it: by its top bar at any scroll position, or anywhere once it is scrolled to the top */
+{const sh=$('#sheet');let y0=null,dy=0,t0=0,bar=false,live=false;
+  const start=(y,target)=>{if(target.closest('input,select,textarea,button:not(.grab)'))return;bar=!!target.closest('.sh-h');if(!bar&&sh.scrollTop>0)return;y0=y;dy=0;t0=performance.now();live=false};
+  const move=(y,e)=>{if(y0==null)return;const d=y-y0;if(!live){if(d<6){if(d<-6)y0=null;return}if(!bar&&sh.scrollTop>0){y0=null;return}live=true;sh.style.transition='none'}
+    dy=Math.max(0,d-6);sh.style.transform=`translateY(${dy}px)`;if(e&&e.cancelable)e.preventDefault()};
+  const end=()=>{if(y0==null)return;y0=null;if(!live)return;live=false;sh.style.transition='';const fast=dy/(performance.now()-t0)>.6;
+    if(dy>90||(fast&&dy>30))dismissSheet();else{sh.style.transform='';sh.dataset.drag='1';setTimeout(()=>delete sh.dataset.drag,50)}};
+  sh.addEventListener('touchstart',e=>start(e.touches[0].clientY,e.target),{passive:true});
+  sh.addEventListener('touchmove',e=>move(e.touches[0].clientY,e),{passive:false});
+  sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end);
+  sh.addEventListener('mousedown',e=>start(e.clientY,e.target));
+  addEventListener('mousemove',e=>move(e.clientY,null));addEventListener('mouseup',end);
+  sh.addEventListener('click',e=>{if(sh.dataset.drag){e.stopPropagation();e.preventDefault()}},true);
 }
 const sheetOpen=()=>$('#sheet').classList.contains('on')||$('#dlg').classList.contains('on');
 function pzIcon(pz){
