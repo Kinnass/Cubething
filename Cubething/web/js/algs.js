@@ -89,7 +89,10 @@ window.renderAlgs=function(){
   if(!txt)$$('[data-c]',el).forEach(b=>b.onclick=()=>caseSheet(set,set.cases[+b.dataset.c]));
 };
 /* ---------- 3D cube: shared by the case sheet and the drill ---------- */
-const is3dSet=s=>!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
+const pk=s=>({pyram:'pyram',skewb:'skewb',minx:'minx'})[s.ev]&&['pyr','sk','minx'].includes(s.kind)?s.ev:null;
+const is3dSet=s=>pk(s)?!!window.Puzzle3D:!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
+/* the start position: cubes take the plain inverse (so algs with rotations still end solved), the others their own setup */
+const make3d=(host,set,setup,alg)=>pk(set)?Puzzle3D(host,{kind:pk(set),setup,alg}):Cube3D(host,{n:pzOf(set),setup,alg,colors:k=>COL[Z2[k]]});
 const C3CTRL=`<div id="c3C" class="c3c"><button class="btn sm tint" id="c3R" aria-label="Back to the start">⟲</button><button class="btn sm tint" id="c3B" aria-label="Step back">◀</button><button class="btn sm pri" id="c3P" aria-label="Play the alg">▶</button><button class="btn sm tint" id="c3F" aria-label="Step forward">▶|</button><span class="mut" id="c3S"></span></div>`;
 const chipsOf=c3=>c3.moves.map(m=>`<span>${esc(m)}</span>`).join(' ');
 /* highlight the next move in the alg chips and update the play button and counter */
@@ -99,8 +102,8 @@ function c3Wire(sh,get,mark){
   $('#c3R',sh).onclick=()=>{const c=get();if(c){c.reset();mark()}};$('#c3B',sh).onclick=()=>{const c=get();if(c)c.step(-1)};$('#c3F',sh).onclick=()=>{const c=get();if(c)c.step(1)};
   $('#c3P',sh).onclick=()=>{const c=get();if(c){c.toggle();mark()}}}
 function caseSheet(set,c){
-  const p=P(set,c),su=setupOf(set,c[1]),d3=is3dSet(set);let c3=null,v3=d3&&LS.get('cl.c3v','3d')=='3d';
-  openSheet(c[0],`${d3?`<div class="seg" id="cV" style="width:fit-content;margin:0 auto 6px"><button data-v="3d">3D</button><button data-v="2d">Diagram</button></div>`:''}
+  const p=P(set,c),su=setupOf(set,c[1]),d3=is3dSet(set),has2=!!diagram(set,c[1]);let c3=null,v3=d3&&(!has2||LS.get('cl.c3v','3d')=='3d');
+  openSheet(c[0],`${d3&&has2?`<div class="seg" id="cV" style="width:fit-content;margin:0 auto 6px"><button data-v="3d">3D</button><button data-v="2d">Diagram</button></div>`:''}
     <div class="drill" id="cBox" style="margin:4px 0 10px"></div>
     <div class="sh-s">ALGORITHM</div><div class="scrl" id="cA" style="font-size:17px">${esc(c[1])}</div>
     <div class="sh-s">SET UP THE CASE (FROM SOLVED)</div><div class="scrl">${esc(su)}</div>
@@ -110,8 +113,8 @@ function caseSheet(set,c){
     const box=$('#cBox',sh),A3=$('#cA',sh),mark=()=>c3Mark(sh,c3,A3);
     function view(){if(c3){c3.destroy();c3=null}
       $$('#cV button',sh).forEach(b=>b.classList.toggle('on',(b.dataset.v=='3d')==v3));
-      if(v3){box.innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag the cube to look around · play to watch the alg solve it</div>${C3CTRL}`;
-        try{c3=Cube3D($('.c3w',box),{n:pzOf(set),setup:invert(c[1]),alg:c[1],colors:k=>COL[Z2[k]]});c3.onStep(mark);A3.innerHTML=chipsOf(c3);A3.classList.add('mv');c3Wire(sh,()=>c3,mark);mark();return}catch(e){c3=null;v3=false}}
+      if(v3){box.innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag to look around · play to watch the alg solve it</div>${C3CTRL}`;
+        try{c3=make3d($('.c3w',box),set,pk(set)?su:invert(c[1]),c[1]);c3.onStep(mark);A3.innerHTML=chipsOf(c3);A3.classList.add('mv');c3Wire(sh,()=>c3,mark);mark();return}catch(e){c3=null;v3=false}}
       box.innerHTML=`<div style="width:min(70vw,230px)">${diagram(set,c[1])}</div>`;A3.classList.remove('mv');A3.textContent=c[1]}
     $$('#cV button',sh).forEach(b=>b.onclick=()=>{v3=b.dataset.v=='3d';LS.set('cl.c3v',b.dataset.v);view()});
     view();
@@ -130,8 +133,8 @@ function drill(set){
   function show(sh){cur=pick();if(cur==last&&pool.length>1)cur=pick();last=cur;st='idle';
     const au=isLL?auf():'',su=au+setupOf(set,cur[1]);
     if(c3){c3.destroy();c3=null}
-    if(is3d){$('#dCase',sh).innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag the cube to look around</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`;
-      try{c3=Cube3D($('.c3w',sh),{n:pzOf(set),setup:set.kind=='minx'?su:au+invert(cur[1]),alg:cur[1],colors:c=>COL[Z2[c]]});c3.onStep(()=>mark(sh))}catch(e){c3=null;$('#dCase',sh).innerHTML=`<div class="dg">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`}}
+    if(is3d){$('#dCase',sh).innerHTML=`<div class="c3w"></div><div class="mut" style="font-size:12px">Drag to look around</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`;
+      try{c3=make3d($('.c3w',sh),set,pk(set)?su:au+invert(cur[1]),cur[1]);c3.onStep(()=>mark(sh))}catch(e){c3=null;$('#dCase',sh).innerHTML=`<div class="dg">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`}}
     else $('#dCase',sh).innerHTML=`<div class="dg" style="width:min(62vw,220px)">${diagram(set,cur[1])}</div><div class="scrl" style="width:100%;text-align:center">${esc(su)}</div>`;
     $('#dT',sh).textContent='0.00';$('#dR',sh).hidden=true;$('#dHint',sh).textContent='Tap the time to start, tap again to stop';}
   const mark=sh=>c3Mark(sh,c3,$('#dRA',sh));
