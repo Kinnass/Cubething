@@ -231,7 +231,12 @@ body.bgL #toast{background:#fff;color:#000}body.bgD #toast{background:#111;color
 #v-settings.nav>*{animation:vin .26s ease-out}
 #tz>#time,#tz>#sub,#tz>#typeBox{transform:translateY(var(--ty,0px));transition:transform .25s}
 body.focus:not(.nohide) #tz>#time,body.focus:not(.nohide) #tz>#sub{transform:none}
-.tbar button.algb{color:var(--ac)}
+.topbar{display:flex;align-items:center;gap:8px}
+.topbar .tbar{min-width:0}
+#algBtn{margin-left:auto;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;color:var(--ac)}
+#algBtn svg{width:18px;height:18px}
+body.bgL #app #algBtn{color:var(--ink)}
+body.focus .topbar #algBtn{visibility:hidden}
 /* algs */
 .evs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scroll-snap-type:x proximity}
 .evs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;background:var(--card);font-weight:600;font-size:14px;box-shadow:var(--sh);display:flex;align-items:center;gap:6px}
@@ -259,11 +264,13 @@ body.focus:not(.nohide) #tz>#time,body.focus:not(.nohide) #tz>#sub{transform:non
 <div id="bgl"></div><div id="bgdim"></div>
 <div id="app">
   <section id="v-timer" class="view">
+    <div class="topbar">
     <header class="tbar">
       <button id="sesBtn" aria-label="Sessions"><svg viewBox="0 0 24 24" class="ico"><rect x="7" y="7" width="13" height="13" rx="2.5"/><path d="M4 15.5V6.5A2.5 2.5 0 0 1 6.5 4h9"/></svg><span id="sesName">Session</span></button>
-      <button id="algBtn" class="algb" aria-label="Learn and drill algorithms"><svg viewBox="0 0 24 24" class="ico"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg><span>Algs</span></button>
       <button id="pzBtn" aria-label="Puzzle and scramble type"><span id="pzName">3x3</span><svg viewBox="0 0 24 24" class="ico"><path d="m7 10 5-5 5 5M7 14l5 5 5-5"/></svg></button>
     </header>
+      <button id="algBtn" class="algb tbar" aria-label="Learn and drill algorithms"><svg viewBox="0 0 24 24" class="ico"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg><span>Algs</span></button>
+    </div>
     <div id="banner" hidden style="margin-top:8px"><div class="row card" style="padding:10px 14px"><b style="flex:1">Timer only: nothing is saved</b><button id="exitTO" class="btn sm">Exit</button></div></div>
     <div id="scr" class="scr">Generating scramble…</div>
     <div class="scrbar">
