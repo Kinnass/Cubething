@@ -1,4 +1,4 @@
-/* Cubeline — app */
+/* CubeTime — app */
 {
 const VERSION='1.0';
 /* the Android app reports its real version (1.<build number>), the web version uses VERSION */
@@ -146,6 +146,8 @@ const TYPES={std:'Standard',multi:'Multiphase',comp:'Comp sim',play:'Playground'
 const sesLabel=x=>(TYPES[x.type]||'Standard')+' · '+(PZN[x.puzzle]||x.puzzle)+(x.train&&CN[x.puzzle]==3?' · '+TRN[x.train]:'');
 
 /* ---------- theme & background ---------- */
+/* logo: white version on light, blue version on dark, see-through cube on a custom background */
+function logoSrc(){if(S.bgMode!='none')return 'img/logo-cube.png';const dark=S.theme=='dark'||(S.theme=='system'&&matchMedia('(prefers-color-scheme: dark)').matches);return dark?'img/logo-dark.png':'img/logo-light.png'}
 function lum(hex){const m=String(hex).match(/^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i);if(!m)return .5;const c=[1,2,3].map(i=>{let v=parseInt(m[i],16)/255;return v<=.04?v/12.9:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function applyTheme(){
   const r=document.documentElement;
@@ -591,10 +593,10 @@ function renderSettings(){
   const seg=(k,t,opts,d)=>`<div class="it"><div class="lb">${t}${d?`<small>${d}</small>`:''}</div><div class="seg">${opts.map(([v,l])=>`<button data-sk="${k}" data-sv="${v}" class="${String(S[k])==String(v)?'on':''}">${l}</button>`).join('')}</div></div>`;
   const step=(k,t,d,st,mn,mx,f)=>`<div class="it"><div class="lb">${t}${d?`<small>${d}</small>`:''}</div><div class="step"><button data-st="${k}" data-d="${-st}" data-mn="${mn}" data-mx="${mx}">−</button><b>${f(S[k])}</b><button data-st="${k}" data-d="${st}" data-mn="${mn}" data-mx="${mx}">+</button></div></div>`;
   const range=(k,t,mn,mx,st)=>`<div class="it"><div class="lb">${t}</div><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S[k]}" data-rg="${k}" aria-label="${t}"></div>`;
-  const nav=(k,ic,c,t,d)=>`<button class="it" data-pg="${k}"><span class="ic" style="background:${c}">${I(ic)}</span><div class="lb"><b style="font-weight:600">${t}</b>${d?`<small>${d}</small>`:''}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`;
+  const nav=(k,ic,c,t,d)=>`<button class="it" data-pg="${k}">${c=='logo'?`<img class="ic logo" src="${logoSrc()}" alt="">`:`<span class="ic" style="background:${c}">${I(ic)}</span>`}<div class="lb"><b style="font-weight:600">${t}</b>${d?`<small>${d}</small>`:''}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`;
   const back=t=>`<div class="hdr"><button class="btn sm tint" data-pg="">${I(IC.back)}Settings</button></div><h1>${t}</h1>`;
   let h='';
-  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about',IC.info,'#5a5f6e','Info','Version '+appVer()+(AB&&AB.checkUpdate?' · updates':''))}</div>`;
+  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about','','logo','Info','Version '+appVer()+(AB&&AB.checkUpdate?' · updates':''))}</div>`;
   else if(p=='general')h=back('General')+`<div class="gh">TIMER SETTINGS</div><div class="grp">
     ${tog('insp','Use inspection','WCA rules: +2 after the limit, DNF 2 seconds later.')}
     ${step('inspSec','Inspection time','',1,5,60,v=>v+'s')}
@@ -630,11 +632,11 @@ function renderSettings(){
   else if(p=='stats')h=back('Stats')+`<div class="grp"><div class="it"><div class="lb">Averages on the Stats page<small>Any of mo3, ao5, ao12, ao25, ao50, ao100, ao200, ao500, ao1000… separated by spaces.</small></div><input data-tx="statAvgs" value="${esc(S.statAvgs)}" style="flex:1 1 200px"></div>${tog('markBW','Mark best and worst','Best single in green, worst in red in the times list.')}</div>`;
   else if(p=='data')h=back('Data')+`<div class="grp"><div class="it"><span id="syncSt"></span></div></div>
     <div class="gh">BACKUP</div><div class="grp">
-    <div class="it"><div class="lb">Cubeline backup<small>All sessions and solves.</small></div><button id="expC" class="btn sm tint">${AB?'Save file':'Copy'}</button><button id="expS" class="btn sm tint" ${AB?'':'hidden'}>Share</button></div>
-    <div class="it"><div class="lb">Import times<small>A Cubeline backup or an export from another timer (csTimer works). Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
+    <div class="it"><div class="lb">CubeTime backup<small>All sessions and solves.</small></div><button id="expC" class="btn sm tint">${AB?'Save file':'Copy'}</button><button id="expS" class="btn sm tint" ${AB?'':'hidden'}>Share</button></div>
+    <div class="it"><div class="lb">Import times<small>A CubeTime backup or an export from another timer (csTimer works). Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
     <div class="it"><div class="lb">Export for csTimer<small>Opens in csTimer with Import data.</small></div><button id="expT" class="btn sm tint">${AB?'Save file':'Copy'}</button></div></div>
     <div class="gh">DANGER ZONE</div><div class="grp"><div class="it"><div class="lb">Clear this session<small>Deletes all solves in “${esc(ses().name)}”.</small></div><button id="clrS" class="btn sm dan tint">Clear</button></div></div>`;
-  else if(p=='about')h=back('Info')+`<div class="card"><div class="row"><div style="width:56px;height:56px;border-radius:14px;background:var(--acg);display:grid;place-items:center;color:#fff">${pzIcon('333')}</div><div><b style="font-size:20px">Cubeline</b><div class="mut">Version ${esc(appVer())}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>${AB&&AB.checkUpdate?`<div class="gh" style="margin-top:18px">UPDATES</div><div class="grp"><div class="it"><div class="lb">Check for updates when the app opens<small>If a new build is out, Cubeline downloads it and Android asks you to tap Install. Your times are kept.</small></div><button class="tog" id="auUp" aria-pressed="${!!AB.getAutoUpdate()}" aria-label="Check for updates automatically"></button></div><div class="it"><div class="lb">Installed build ${esc(AB.build())}</div><button id="chUp" class="btn sm tint">Check now</button></div></div>`:''}`;
+  else if(p=='about')h=back('Info')+`<div class="card"><div class="row"><img class="logo" src="${logoSrc()}" alt="CubeTime logo" width="64" height="64"><div><b style="font-size:20px">CubeTime</b><div class="mut">Version ${esc(appVer())}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>${AB&&AB.checkUpdate?`<div class="gh" style="margin-top:18px">UPDATES</div><div class="grp"><div class="it"><div class="lb">Check for updates when the app opens<small>If a new build is out, CubeTime downloads it and Android asks you to tap Install. Your times are kept.</small></div><button class="tog" id="auUp" aria-pressed="${!!AB.getAutoUpdate()}" aria-label="Check for updates automatically"></button></div><div class="it"><div class="lb">Installed build ${esc(AB.build())}</div><button id="chUp" class="btn sm tint">Check now</button></div></div>`:''}`;
   el.innerHTML=h;
   const re=()=>{const st=el.scrollTop;renderSettings();el.scrollTop=st};
   $$('[data-pg]',el).forEach(b=>b.onclick=()=>{ui.setPage=b.dataset.pg;saveUI();el.classList.remove('nav');void el.offsetWidth;el.classList.add('nav');renderSettings();el.scrollTop=0});
@@ -654,12 +656,12 @@ function renderSettings(){
   const cu=$('#chUp',el);if(cu)cu.onclick=()=>{AB.checkUpdate();toast('Checking for updates…')};
   const sy=$('#syncSt',el);if(sy)renderSync(sy);
   const stamp=()=>new Date().toISOString().slice(0,10);
-  const ec=$('#expC',el);if(ec)ec.onclick=()=>{const t=JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves});AB?saveFile(`cubeline-backup-${stamp()}.json`,t):copy(t)};
+  const ec=$('#expC',el);if(ec)ec.onclick=()=>{const t=JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves});AB?saveFile(`cubetime-backup-${stamp()}.json`,t):copy(t)};
   const es=$('#expS',el);if(es)es.onclick=()=>share(JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves}));
   const et=$('#expT',el);if(et)et.onclick=()=>{const t=exportCsTimer();AB?saveFile(`cstimer-export-${stamp()}.txt`,t):copy(t)};
-  const doImp=t=>{try{toast(importBackup(t));render()}catch(e){toast('That isn’t a Cubeline backup or csTimer export')}};
+  const doImp=t=>{try{toast(importBackup(t));render()}catch(e){toast('That isn’t a CubeTime backup or csTimer export')}};
   const iF=$('#impF',el);if(iF)iF.onclick=()=>pickFile('.json,.txt,application/json,text/plain',t=>doImp(t));
-  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a Cubeline backup or the text of a csTimer export.</p><textarea id="impT"></textarea><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{$('#impOk',sh).onclick=()=>{const t=$('#impT',sh).value;closeSheet();doImp(t)}});
+  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a CubeTime backup or the text of a csTimer export.</p><textarea id="impT"></textarea><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{$('#impOk',sh).onclick=()=>{const t=$('#impT',sh).value;closeSheet();doImp(t)}});
   const cs=$('#clrS',el);if(cs)cs.onclick=async()=>{const v=solvesOf(ses().id);if(!v.length){toast('Nothing to clear');return}if(await ask(`Delete all ${v.length} solves in “${ses().name}”?`)){delSolves(v.map(x=>x.id));lastId=null;toast('Cleared')}};
 }
 

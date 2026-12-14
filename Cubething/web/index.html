@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Cubeline timer</title>
-<meta name="claude:search" content="A speedcubing timer for phones: hold and release to start, tap to stop, with scrambles and a cube preview for 2x2 to 7x7, Pyraminx, Skewb, Megaminx, Clock and Square-1, plus PLL, OLL and last-layer training scrambles. It keeps sessions, custom averages, a time trend chart, multiphase splits, comp sim, inspection, a cross solver and a metronome, and imports csTimer data. Clean card layout with a large monospace timer and custom backgrounds, similar to csTimer or Twisty Timer.">
+<title>CubeTime</title>
+<meta name="claude:search" content="CubeTime: a speedcubing timer for phones: hold and release to start, tap to stop, with scrambles and a cube preview for 2x2 to 7x7, Pyraminx, Skewb, Megaminx, Clock and Square-1, plus PLL, OLL and last-layer training scrambles. It keeps sessions, custom averages, a time trend chart, multiphase splits, comp sim, inspection, a cross solver and a metronome, and imports csTimer data. Clean card layout with a large monospace timer and custom backgrounds, similar to csTimer or Twisty Timer.">
 <meta name="theme-color" content="#f2f3f7">
 <style>
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
@@ -156,6 +156,9 @@ body.nohide.focus #tz{position:relative;inset:auto;background:none}
 .it .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
 .it .ic svg{width:18px;height:18px}
 .chev{color:var(--mut);width:18px;height:18px}
+img.logo{width:64px;height:64px;border-radius:15px;object-fit:contain;flex:none}
+img.ic.logo{width:30px;height:30px;border-radius:8px}
+body.bgon img.logo{border-radius:0}
 .gh{font-size:13px;font-weight:600;color:var(--mut);margin:0 4px}
 .tog{width:51px;height:31px;border-radius:999px;background:var(--card2);position:relative;flex:none}
 .tog::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}

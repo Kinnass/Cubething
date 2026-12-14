@@ -1,4 +1,4 @@
-name: Build Cubeline APK
+name: Build CubeTime APK
 
 on:
   push:
@@ -30,19 +30,19 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Rename
-        run: cp app/build/outputs/apk/release/app-release.apk Cubeline.apk
+        run: cp app/build/outputs/apk/release/app-release.apk CubeTime.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Cubeline-apk
-          path: Cubething/Cubeline.apk
+          name: CubeTime-apk
+          path: Cubething/CubeTime.apk
 
       - name: Publish a release with the APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Cubeline build ${{ github.run_number }}
-          body: Download Cubeline.apk below and open it on your phone to install or update.
-          files: Cubething/Cubeline.apk
+          name: CubeTime build ${{ github.run_number }}
+          body: Download CubeTime.apk below and open it on your phone to install or update.
+          files: Cubething/CubeTime.apk
           target_commitish: ${{ github.sha }}
           make_latest: true

@@ -1,4 +1,4 @@
-/* Cubeline — sticker simulators for non-cube puzzles (Pyraminx, Skewb, Megaminx).
+/* CubeTime — sticker simulators for non-cube puzzles (Pyraminx, Skewb, Megaminx).
    Each puzzle is a list of stickers {p: piece point, n: face normal, f: face name};
    a move rotates every sticker whose piece lies on the turning side of a plane. */
 var PUZ=(function(){

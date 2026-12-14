@@ -1,4 +1,4 @@
-/* Cubeline — cube engine: scrambles, simulation, net drawing, cross solver, training algs */
+/* CubeTime — cube engine: scrambles, simulation, net drawing, cross solver, training algs */
 var rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
 
 var PZ=[['222','2x2'],['333','3x3'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333oh','3x3 OH'],['333bf','3x3 BLD'],['444bf','4x4 BLD'],['555bf','5x5 BLD'],['333fm','3x3 FMC'],['pyram','Pyraminx'],['skewb','Skewb'],['minx','Megaminx'],['clock','Clock'],['sq1','Square-1']];

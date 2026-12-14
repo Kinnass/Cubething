@@ -25,7 +25,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Checks GitHub Releases for a newer build, downloads Cubeline.apk and hands it to
+ * Checks GitHub Releases for a newer build, downloads the APK and hands it to
  * Android's installer. Android always asks the person to confirm the install.
  */
 public class Updater {
@@ -89,7 +89,7 @@ public class Updater {
 
     private void download(final String url) {
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-            toast("Allow Cubeline to install apps, then tap Update again");
+            toast("Allow CubeTime to install apps, then tap Update again");
             try {
                 act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName())));
             } catch (Exception ignored) { }
@@ -107,7 +107,7 @@ public class Updater {
                 try (PackageInstaller.Session s = pi.openSession(id)) {
                     HttpURLConnection c = open(url);
                     long len = c.getContentLengthLong();
-                    try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("Cubeline.apk", 0, len)) {
+                    try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("CubeTime.apk", 0, len)) {
                         byte[] buf = new byte[65536];
                         int n;
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
@@ -162,7 +162,7 @@ public class Updater {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "Cubeline-Android");
+            c.setRequestProperty("User-Agent", "CubeTime-Android");
             c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*");
             int code = c.getResponseCode();
             if (code >= 300 && code < 400) { url = c.getHeaderField("Location"); c.disconnect(); continue; }

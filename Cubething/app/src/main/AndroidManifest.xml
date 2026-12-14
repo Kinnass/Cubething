@@ -15,7 +15,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Cubeline"
+        android:label="CubeTime"
         android:theme="@style/AppTheme">
         <activity
             android:name=".MainActivity"

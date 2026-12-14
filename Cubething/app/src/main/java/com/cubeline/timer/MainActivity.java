@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
         public void copy(String text) {
             runOnUiThread(() -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Cubeline", text));
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("CubeTime", text));
             });
         }
 

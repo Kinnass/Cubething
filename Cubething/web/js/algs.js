@@ -1,4 +1,4 @@
-/* Cubeline — algorithm library: learn, track and drill algs for every WCA event */
+/* CubeTime — algorithm library: learn, track and drill algs for every WCA event */
 {
 const {$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,fmt,ui,saveUI}=window.CL;
 const EVENTS=[['333','3x3'],['222','2x2'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333bf','3BLD'],['333fm','FMC'],['333oh','OH'],
