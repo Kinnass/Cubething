@@ -1,0 +1,6 @@
+Cubething/.gradle/
+Cubething/build/
+Cubething/app/build/
+local.properties
+*.iml
+.idea/

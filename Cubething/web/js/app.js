@@ -28,7 +28,7 @@ const ACC=[['#3d6cff','#5aa9ff'],['#ff4f45','#ffa23a'],['#0f9f63','#7fd45a'],['#
 const BGP=[['#0f2027','#2c5364',160],['#141e30','#243b55',180],['#ff7e5f','#feb47b',135],['#8360c3','#2ebf91',135],['#00c6ff','#0072ff',150],['#f953c6','#b91d73',135],['#11998e','#38ef7d',135],['#232526','#414345',180],['#ffecd2','#fcb69f',135],['#a1c4fd','#c2e9fb',160]];
 const DEF={theme:'system',accent:0,acc1:'#3d6cff',acc2:'#5aa9ff',grad:true,
   bgMode:'none',bgColor:'#16181f',bgG1:'#0f2027',bgG2:'#2c5364',bgAng:160,bgDim:.25,bgBlur:0,bgText:'auto',
-  insp:false,inspSec:15,inspDown:true,inspAlert:'voice',cancel:true,hold:.3,input:'timer',update:'realtime',prec:2,hideUI:true,haptic:true,awake:true,
+  insp:false,inspSec:15,inspDown:true,inspAlert:'voice',cancel:true,hold:.3,input:'timer',update:'realtime',prec:3,hideUI:true,haptic:true,awake:true,
   tsize:1,ssize:1,scrFont:'mono',draw:true,showStats:true,showAfter:true,confirmDel:true,
   cardAvgs:'ao5 ao12 ao100',statAvgs:'mo3 ao5 ao12 ao25 ao50 ao100 ao1000',markBW:true,
   cur:null};
@@ -163,7 +163,7 @@ function applyTheme(){
   app.classList.toggle('bgL',on&&txt=='L');app.classList.toggle('bgD',on&&txt=='D');
   document.body.classList.toggle('nohide',!S.hideUI);
   const dark=on?txt=='L':(S.theme=='dark'||(S.theme=='system'&&matchMedia('(prefers-color-scheme: dark)').matches));
-  $('meta[name=theme-color]').content=on?(S.bgMode=='solid'?S.bgColor:S.bgMode=='gradient'?S.bgG1:'#000000'):dark?'#000000':'#ffffff';
+  $('meta[name=theme-color]').content=on?(S.bgMode=='solid'?S.bgColor:S.bgMode=='gradient'?S.bgG1:'#000000'):dark?'#000000':'#f2f3f7';
   if(AB&&AB.setDark)try{AB.setDark(!!dark,$('meta[name=theme-color]').content)}catch(e){}
   if(AB&&AB.keepAwake)try{AB.keepAwake(!!S.awake)}catch(e){}
 }

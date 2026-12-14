@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Cubeline timer</title>
 <meta name="claude:search" content="A speedcubing timer for phones: hold and release to start, tap to stop, with scrambles and a cube preview for 2x2 to 7x7, Pyraminx, Skewb, Megaminx, Clock and Square-1, plus PLL, OLL and last-layer training scrambles. It keeps sessions, custom averages, a time trend chart, multiphase splits, comp sim, inspection, a cross solver and a metronome, and imports csTimer data. Clean card layout with a large monospace timer and custom backgrounds, similar to csTimer or Twisty Timer.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f2f3f7">
 <style>
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
@@ -13,10 +13,10 @@
 @font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-weight:500;font-display:swap;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2')}
-:root{color-scheme:light;--bg:#ffffff;--bg2:#f2f2f7;--card:#f2f2f7;--card2:#e5e5ea;--ink:#0b0c10;--mut:#6c6f7b;--line:#d8d8de;--sheet:#ffffff;--tab:#ffffffee;
+:root{color-scheme:light;--bg:#f2f3f7;--bg2:#f2f3f7;--card:#ffffff;--card2:#e6e7ee;--sh:0 1px 2px #0000000a,0 6px 18px #0000000d;--ink:#0b0c10;--mut:#6c6f7b;--line:#d8d8de;--sheet:#ffffff;--tab:#ffffffee;
 --ac:#3d6cff;--ac2:#5aa9ff;--red:#f2382f;--grn:#14b866;--acg:linear-gradient(135deg,var(--ac),var(--ac2));--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--sans:Inter,system-ui,-apple-system,sans-serif;--ts:1;--ss:1}
-:root[data-cl=dark],:root[data-theme=dark]:not([data-cl=light]){color-scheme:dark;--bg:#000000;--bg2:#1c1c1e;--card:#1c1c1e;--card2:#2c2c2e;--ink:#f4f4f6;--mut:#9a9ca6;--line:#38383d;--sheet:#1c1c1e;--tab:#1c1c1eee}
-@media (prefers-color-scheme:dark){:root:not([data-cl=light]):not([data-theme=light]){color-scheme:dark;--bg:#000000;--bg2:#1c1c1e;--card:#1c1c1e;--card2:#2c2c2e;--ink:#f4f4f6;--mut:#9a9ca6;--line:#38383d;--sheet:#1c1c1e;--tab:#1c1c1eee}}
+:root[data-cl=dark],:root[data-theme=dark]:not([data-cl=light]){color-scheme:dark;--bg:#000000;--bg2:#1c1c1e;--card:#1c1c1e;--card2:#2c2c2e;--ink:#f4f4f6;--mut:#9a9ca6;--line:#38383d;--sheet:#1c1c1e;--tab:#1c1c1eee;--sh:none}
+@media (prefers-color-scheme:dark){:root:not([data-cl=light]):not([data-theme=light]){color-scheme:dark;--bg:#000000;--bg2:#1c1c1e;--card:#1c1c1e;--card2:#2c2c2e;--ink:#f4f4f6;--mut:#9a9ca6;--line:#38383d;--sheet:#1c1c1e;--tab:#1c1c1eee;--sh:none}}
 :root.flat{--acg:var(--ac)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -35,8 +35,8 @@ svg{display:block}
 body.bgon #bgl,body.bgon #bgdim{display:block}
 #app{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;max-width:760px;margin:0 auto}
 body.bgon,body.bgon #app{background:transparent}
-#app.bgL{--ink:#ffffff;--mut:#ffffffb8;--card:#0000004a;--card2:#ffffff24;--line:#ffffff30;--tab:#00000066;color:var(--ink)}
-#app.bgD{--ink:#0b0c10;--mut:#000000a8;--card:#ffffff9e;--card2:#00000014;--line:#0000001f;--tab:#ffffffb0;color:var(--ink)}
+#app.bgL{--sh:none;--ink:#ffffff;--mut:#ffffffb8;--card:#0000004a;--card2:#ffffff24;--line:#ffffff30;--tab:#00000066;color:var(--ink)}
+#app.bgD{--sh:none;--ink:#0b0c10;--mut:#000000a8;--card:#ffffff9e;--card2:#00000014;--line:#0000001f;--tab:#ffffffb0;color:var(--ink)}
 #app.bgL #pzBtn,#app.bgL .ibtn,#app.bgL .btn.tint,#app.bgD #pzBtn{color:var(--ink)}
 #app.bgL .card,#app.bgD .card,#app.bgL #tabs,#app.bgD #tabs,#app.bgL .grp,#app.bgD .grp{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .view{flex:1;overflow-y:auto;padding:12px 16px 110px;display:none;-webkit-overflow-scrolling:touch}
@@ -47,7 +47,9 @@ h1{font-size:34px;line-height:1.1;margin:8px 0 12px;font-weight:700;letter-spaci
 .mut{color:var(--mut)}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sp{flex:1}
-.card{background:var(--card);border-radius:16px;padding:14px}
+.card{background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--sh)}
+.tm,.ses,.grp,.sesrow,.tbar,#tabs{box-shadow:var(--sh)}
+#sheet .card,#sheet .ses{box-shadow:none}
 .btn{min-height:44px;padding:0 16px;border-radius:12px;background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
 .btn.pri{background:var(--acg);color:#fff}
 .btn.tint{background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac)}
@@ -135,7 +137,8 @@ body.nohide.focus #tz{position:relative;inset:auto;background:none}
 .avgs small{display:block;font-family:var(--mono);font-size:12px;color:var(--mut)}
 /* sessions */
 .ses{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;width:100%;text-align:left}
-.ses.on{box-shadow:inset 0 0 0 2px var(--ac)}
+.ses.on{background:color-mix(in srgb,var(--ac) 13%,var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ac) 45%,transparent)}
+.ses.on .pi{color:var(--ac)}
 .ses .nm{font-weight:700;font-size:18px;line-height:1.2}
 .ses .ty{font-size:13px;color:var(--mut)}
 .ses .pi{width:42px;height:42px;flex:none;color:var(--ink)}
@@ -223,7 +226,7 @@ input[type=color]{width:44px;height:36px;padding:2px;border-radius:10px;flex:non
       <button id="editScr" class="ibtn" aria-label="Type your own scramble"><svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button>
     </div>
     <div id="tz">
-      <div id="time">0.00</div>
+      <div id="time">0.000</div>
       <div id="sub"></div>
       <div id="typeBox" hidden><input id="typeIn" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Type a time"><button id="typeOk" class="btn pri">Add</button></div>
       <button id="cancelInsp" class="btn" hidden>Cancel inspection</button>

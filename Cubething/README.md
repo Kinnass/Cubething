@@ -12,7 +12,7 @@ When it finishes, the APK appears under **Releases** on the right of the repo pa
 
 Download link that always points to the newest build:
 
-    https://github.com/<your-name>/<repo-name>/releases/latest/download/Cubeline.apk
+    https://github.com/Kinnass/Cubething/releases/latest/download/Cubeline.apk
 
 ## Installing on your phone
 
