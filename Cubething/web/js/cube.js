@@ -48,15 +48,16 @@ function solvedCube(n){var h=n-1,st=[];for(var f of 'UDRLFB'){var a0=FD[f],ax=a0
 function applyMoves(st,n,scr){
   for(var m of String(scr).split(/\s+/)){
     var r=m.match(/^(\d*)([URFDLBxyzMESurfdlb])(w?)(2'?|'|)$/);if(!r)continue;
-    var f=r[2],d=1,slice=false,q=r[4]=="'"?3:r[4]?2:1,ax,s,rotSign;
+    var only=false,f=r[2],d=1,slice=false,q=r[4]=="'"?3:r[4]?2:1,ax,s,rotSign;
     if(f=='x'){f='R';d=n}else if(f=='y'){f='U';d=n}else if(f=='z'){f='F';d=n}
     else if(f=='M'||f=='E'||f=='S'){slice=true}
     else if(f==f.toLowerCase()){f=f.toUpperCase();d=2}
     else if(r[3])d=r[1]?+r[1]:2;
+    else if(r[1]){d=+r[1];only=true}
     if(slice){ax=f=='M'?0:f=='E'?1:2;rotSign=f=='S'?-1:1;
       for(var k of st){if(k.p[ax]==0){for(var t=0;t<q;t++){k.p=r90(k.p,ax,rotSign);k.nm=r90(k.nm,ax,rotSign)}}}continue}
     ax=FD[f][0];s=FD[f][1];
-    for(var k2 of st){var v=s*k2.p[ax];if(d>=n||v>=n+1-2*d){for(var t2=0;t2<q;t2++){k2.p=r90(k2.p,ax,-s);k2.nm=r90(k2.nm,ax,-s)}}}
+    for(var k2 of st){var v=s*k2.p[ax];if(d>=n||v>=n+1-2*d&&!(only&&v>=n+3-2*d)){for(var t2=0;t2<q;t2++){k2.p=r90(k2.p,ax,-s);k2.nm=r90(k2.nm,ax,-s)}}}
   }return st;
 }
 function cubeState(n,scr){return applyMoves(solvedCube(n),n,scr)}
@@ -225,4 +226,51 @@ function crossSolve(scr,face,maxLen){
 var CROSS_ROT={D:['',{}],U:['z2',{U:'D',D:'U',R:'L',L:'R'}],F:["x'",{F:'D',D:'B',B:'U',U:'F'}],B:['x',{B:'D',D:'F',F:'U',U:'B'}],R:['z',{R:'D',D:'L',L:'U',U:'R'}],L:["z'",{L:'D',D:'R',R:'U',U:'L'}]};
 function crossOnBottom(sol,face){var r=CROSS_ROT[face];return {rot:r[0],moves:sol.split(' ').filter(Boolean).map(m=>(r[1][m[0]]||m[0])+m.slice(1)).join(' ')}}
 
-if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,nxn,applyMoves,solvedCube};
+/* ---------- Xcross solver: shortest cross + one F2L pair ---------- */
+var XC=null;
+function xcInit(){
+  if(XC)return XC;var cs=crossInit(),corners=[],idx={};
+  for(var x=-2;x<=2;x+=4)for(var y=-2;y<=2;y+=4)for(var z=-2;z<=2;z+=4)for(var a=0;a<3;a++){var p=[x,y,z],nm=[0,0,0];nm[a]=p[a]/2;corners.push({p:p,nm:nm})}
+  corners.forEach(function(c,i){idx[c.p.join(',')+'|'+c.nm.join(',')]=i});
+  var tbl=corners.map(function(c){return cs.MV.map(function(mq){var f=mq[0],q=mq[1],ax=FD[f][0],s=FD[f][1],p=c.p.slice(),nm=c.nm.slice();if(s*p[ax]>0){for(var t=0;t<q;t++){p=r90(p,ax,-s);nm=r90(nm,ax,-s)}}return idx[p.join(',')+'|'+nm.join(',')]})});
+  XC={corners:corners,idx:idx,tbl:tbl,prune:{}};return XC;
+}
+function xcPrune(tg){// tg: [slotEdge, corner, e1, e2] -> table over 24^4
+  var xc=xcInit(),cs=crossInit(),k=tg.join(',');if(xc.prune[k])return xc.prune[k];
+  var enc=function(a){return ((a[0]*24+a[1])*24+a[2])*24+a[3]},P=new Int8Array(24*24*24*24).fill(-1),fr=[tg];P[enc(tg)]=0;var d=0;
+  while(fr.length){var nx=[];for(var s of fr)for(var m=0;m<18;m++){var t=[cs.tbl[s[0]][m],xc.tbl[s[1]][m],cs.tbl[s[2]][m],cs.tbl[s[3]][m]],e=enc(t);if(P[e]<0){P[e]=d+1;nx.push(t)}}fr=nx;d++}
+  xc.prune[k]=P;return P;
+}
+/* face: cross colour (U..B). slot: the two side colours, e.g. 'FR'. Returns moves ('' if solved) or null if longer than maxLen */
+function xcrossSolve(scr,face,slot,maxLen){
+  var cs=crossInit(),xc=xcInit();maxLen=maxLen||11;
+  var solved=solvedCube(3),st=cubeState(3,scr);
+  var cub=function(k){return k.p.map(function(v,i){return k.nm[i]?k.nm[i]*2:v}).join(',')};
+  var group=function(set){var g={};set.forEach(function(k){var c=cub(k);(g[c]=g[c]||[]).push(k)});return g};
+  var gs=group(solved),gn=group(st);
+  var eIdx=function(k){return cs.idx[cub(k)+'|'+k.nm.join(',')]},cIdx=function(k){return xc.idx[cub(k)+'|'+k.nm.join(',')]};
+  // find, in grouping g, the sticker of colour `col` on the piece whose colours are exactly `cols`
+  var find=function(g,cols,col){for(var c in g){var ks=g[c];if(ks.length!=cols.length)continue;var cc=ks.map(function(k){return k.c}).sort().join('');if(cc==cols.split('').sort().join(''))return ks.find(function(k){return k.c==col})}};
+  var sides='FRBLUD'.split('').filter(function(c){return c!=face&&c!=OPP[face]});
+  var cross=sides.map(function(s){return [find(gs,face+s,face),find(gn,face+s,face)]});
+  var a=slot[0],b=slot[1];
+  var se=[find(gs,a+b,a),find(gn,a+b,a)],sc=[find(gs,face+a+b,face),find(gn,face+a+b,face)];
+  var tgC=cross.map(function(x){return eIdx(x[0])}),nowC=cross.map(function(x){return eIdx(x[1])});
+  var tgP=[eIdx(se[0]),cIdx(sc[0])],nowP=[eIdx(se[1]),cIdx(sc[1])];
+  var P1=crossPrune(tgC),P2=xcPrune([tgP[0],tgP[1],tgC[0],tgC[1]]),P3=xcPrune([tgP[0],tgP[1],tgC[2],tgC[3]]);
+  var e4=function(a){return ((a[0]*24+a[1])*24+a[2])*24+a[3]};
+  var h=function(s){return Math.max(P1[e4([s[0],s[1],s[2],s[3]])],P2[e4([s[4],s[5],s[0],s[1]])],P3[e4([s[4],s[5],s[2],s[3]])])};
+  var s0=nowC.concat(nowP);if(h(s0)==0)return '';
+  var path=[],AX={U:0,D:0,R:1,L:1,F:2,B:2},ORD='URFDLB';
+  function dfs(s,d,lastF){
+    if(d==0)return h(s)==0;
+    for(var m=0;m<18;m++){var f=cs.MV[m][0];if(f==lastF)continue;if(lastF&&AX[f]==AX[lastF]&&ORD.indexOf(f)<ORD.indexOf(lastF))continue;
+      var t=[cs.tbl[s[0]][m],cs.tbl[s[1]][m],cs.tbl[s[2]][m],cs.tbl[s[3]][m],cs.tbl[s[4]][m],xc.tbl[s[5]][m]];if(h(t)>=d)continue;
+      path.push(m);if(dfs(t,d-1,f))return true;path.pop()}
+    return false}
+  for(var d=h(s0);d<=maxLen;d++){path=[];if(dfs(s0,d,null))return path.map(function(m){return cs.MV[m][0]+(cs.MV[m][1]==3?"'":cs.MV[m][1]==2?'2':'')}).join(' ')}
+  return null;
+}
+var OPP={U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
+
+if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube};

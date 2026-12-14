@@ -1,0 +1,39 @@
+// Checks every hand-written alg with the cube simulators. Run: node tools/verify-algs.js
+const C=require('../web/js/cube.js'),P=require('../web/js/puzzles.js'),SRC=require('../web/js/algs-src.js');
+const {netGrid,cubeState,solvedCube,applyMoves}=C;
+const solvedNet=n=>netGrid(n,'');
+const ROTS=[];for(const a of ['','x','x2',"x'",'z',"z'"])for(const b of ['','y','y2',"y'"])ROTS.push((a+' '+b).trim());
+function diff(n,alg){let best=null;for(const r of ROTS){const d=diff0(n,alg+' '+r);if(!best||d.length<best.length)best=d}return best}
+function diff0(n,alg){// list of [face,row,col] stickers whose colour differs from the centre-relative solved state
+  const g=netGrid(n,alg),s=solvedNet(n),o=[];for(const f in g)for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(g[f][r][c]!=s[f][r][c])o.push([f,r,c]);return o}
+const isU=([f,r])=>f=='U'||(f!='D'&&r==0);
+function cnt(n,alg){return diff(n,alg).length}
+function check(kind,alg,n){
+  n=n||({ll2:2,pbl2:2}[kind])||3;
+  if(kind=='text')return '';
+  if(kind=='minx'){const g=P.get('minx'),U=g.N.U,s=P.state('minx',alg);let bad=0,ll=0;g.st.forEach((x,i)=>{if(s[i]!=x.f){if(x.p[0]*U[0]+x.p[1]*U[1]+x.p[2]*U[2]>0.95)ll++;else bad++}});return bad?'breaks F2L':ll?'':'does nothing'}
+  if(kind=='f2l'){const g=netGrid(3,alg);// cross + 3 of 4 slots relative to centres
+    const D=g.D[1][1];if(![[0,1],[1,0],[1,2],[2,1]].every(([r,c])=>g.D[r][c]==D))return 'cross broken';
+    for(const f of 'FRBL')if(g[f][2][1]!=g[f][1][1])return 'cross broken';
+    // slots: corner sticker on D + side stickers rows 1-2
+    const slot=(a,b,dr,dc)=>g.D[dr][dc]==D&&g[a][1][2]==g[a][1][1]&&g[a][2][2]==g[a][1][1]&&g[b][1][0]==g[b][1][1]&&g[b][2][0]==g[b][1][1];
+    const sl=[slot('F','R',0,2),slot('R','B',2,2),slot('B','L',2,0),slot('L','F',0,0)];const k=sl.filter(Boolean).length;
+    return k==3?'':k==4?'does nothing':'breaks other slots'}
+  const d=diff(n,alg);
+  if(!d.length)return 'does nothing';
+  if(kind=='ll'||kind=='pll'||kind=='ll2'||kind=='lln'){if(d.some(x=>!isU(x)))return 'breaks F2L ('+d.filter(x=>!isU(x)).length+')';
+    if(kind=='pll'){const g=netGrid(n,alg);if(g.U.some(r=>r.some(c=>c!=g.U[0][0])))return 'not a PLL (U face changes)'}
+    return ''}
+  if(kind=='pbl2'){const g=netGrid(2,alg);for(const f of 'UD')if(g[f].some(r=>r.some(c=>c!=g[f][0][0])))return 'faces not oriented';return ''}
+  if(kind=='pair'){// centres must stay solved
+    const bad=d.filter(([f,r,c])=>r>0&&r<n-1&&c>0&&c<n-1);return bad.length?'moves centres':''}
+  if(kind=='swap'){if(cnt(n,alg+' '+alg)&&check('pll',alg))return 'not a swap';return ''}
+  if(kind=='cyc'){if(d.length>(n>3?6:9))return 'not a 3-cycle ('+d.length+' stickers)';if(cnt(n,alg+' '+alg+' '+alg))return 'order is not 3';return ''}
+  return 'unknown kind'}
+const GEN=require('../web/js/algs-gen.js');
+let bad=0;
+for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if(set.kind=='cyc4')set.kind='cyc';const cases=set.from?null:set.cases;if(!cases)continue;
+  for(const [nm,alg] of cases){const r=check(set.kind,alg,set.n);if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
+for(const [k,o] of [['OLL',C.OLL],['PLL',C.PLL]])for(const nm in o){const r=check(k=='PLL'?'pll':'ll',o[nm]);if(r){bad++;console.log(`333 ${k} ${nm}: ${r}`)}}
+console.log(bad?bad+' problems':'all good');
+module.exports={check,diff};

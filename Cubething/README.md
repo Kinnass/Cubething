@@ -24,5 +24,6 @@ Download link that always points to the newest build:
 ## Folders
 
 - `web/` – the app itself (HTML, JS, fonts). The same files run as the web version.
+- `tools/` – `gen-algs.js` finds algs by computer search, `verify-algs.js` checks every alg in a cube simulator (run with node).
 - `app/` – the small Android wrapper that shows `web/` full screen.
 - `.github/workflows/build.yml` – tells GitHub how to build the APK.

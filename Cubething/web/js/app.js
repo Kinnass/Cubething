@@ -1,6 +1,6 @@
 /* Cubeline — app */
 {
-const VERSION='2.0.0';
+const VERSION='2.1.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -129,8 +129,8 @@ function share(t){if(AB&&AB.share){AB.share(t);return}copy(t)}
 function saveFile(name,text){if(AB&&AB.saveFile){const r=AB.saveFile(name,text);toast(r?'Saved to Downloads: '+name:'Could not save the file');return}copy(text)}
 function pickFile(accept,cb,asData){const f=$('#fileIn');f.accept=accept;f.value='';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>cb(r.result,file);r.onerror=()=>toast('Could not read the file');asData?r.readAsDataURL(file):r.readAsText(file)};f.click()}
 let sheetStack=[];
-function openSheet(title,html,bind,opts={}){const sh=$('#sheet');sh.innerHTML=`<div class="sh-h">${opts.back?`<button class="btn sm" data-back>Back</button>`:'<span style="min-width:64px"></span>'}<h3>${esc(title)}</h3><button class="btn sm tint" data-close>Done</button></div>${html}`;sh.classList.add('on');$('#back').classList.add('on');sh.scrollTop=0;$('[data-close]',sh).onclick=closeSheet;const b=$('[data-back]',sh);if(b)b.onclick=opts.back;bind&&bind(sh)}
-function closeSheet(){$('#sheet').classList.remove('on');$('#back').classList.remove('on');$('#sheet').innerHTML='';render()}
+function openSheet(title,html,bind,opts={}){const sh=$('#sheet');clearTimeout(sheetT);const was=sh.classList.contains('on');sh.classList.toggle('swap',was);if(was)void sh.offsetWidth;sh.innerHTML=`<div class="sh-h">${opts.back?`<button class="btn sm" data-back>Back</button>`:'<span style="min-width:64px"></span>'}<h3>${esc(title)}</h3><button class="btn sm tint" data-close>Done</button></div>${html}`;sh.classList.add('on');$('#back').classList.add('on');sh.scrollTop=0;$('[data-close]',sh).onclick=closeSheet;const b=$('[data-back]',sh);if(b)b.onclick=opts.back;bind&&bind(sh)}
+let sheetT=0;function closeSheet(){const sh=$('#sheet');sh.classList.remove('on','swap');$('#back').classList.remove('on');clearTimeout(sheetT);sheetT=setTimeout(()=>{if(!sh.classList.contains('on'))sh.innerHTML=''},350);render()}
 $('#back').onclick=closeSheet;
 const sheetOpen=()=>$('#sheet').classList.contains('on')||$('#dlg').classList.contains('on');
 function pzIcon(pz){
@@ -160,7 +160,7 @@ function applyTheme(){
   const dimC=S.bgMode=='image'?S.bgDim:S.bgDim*.6;const eff=l*(1-dimC);
   const txt=S.bgText=='light'?'L':S.bgText=='dark'?'D':(eff>.35?'D':'L');
   dim.style.background=txt=='L'?`rgba(0,0,0,${dimC})`:`rgba(255,255,255,${dimC})`;
-  app.classList.toggle('bgL',on&&txt=='L');app.classList.toggle('bgD',on&&txt=='D');
+  document.body.classList.toggle('bgL',on&&txt=='L');document.body.classList.toggle('bgD',on&&txt=='D');
   document.body.classList.toggle('nohide',!S.hideUI);
   const dark=on?txt=='L':(S.theme=='dark'||(S.theme=='system'&&matchMedia('(prefers-color-scheme: dark)').matches));
   $('meta[name=theme-color]').content=on?(S.bgMode=='solid'?S.bgColor:S.bgMode=='gradient'?S.bgG1:'#000000'):dark?'#000000':'#f2f3f7';
@@ -181,12 +181,17 @@ $('#draw').onclick=()=>{if(!curScr)return;const n=CN[ses().puzzle];openSheet('Sc
 $('#mini').onclick=()=>go('stats');
 $('#sesBtn').onclick=()=>go('sessions');
 $('#pzBtn').onclick=puzzleSheet;
+$('#algBtn').onclick=()=>go('algs');
 $('#exitTO').onclick=()=>{timerOnly=false;newScr()};
+/* each session remembers the last scramble per puzzle, so switching away and back loses nothing */
+const scrMem={};
+function switchPuzzle(s,pz){if(s.puzzle==pz)return;if(s.id==S.cur&&curScr)scrMem[s.id+'|'+s.puzzle]=curScr;s.puzzle=pz;putSession(s);
+  if(s.id==S.cur){const m=scrMem[s.id+'|'+pz];if(curScr)prevScrs.push(curScr);curScr=m||genScr(s);renderTimer()}}
 function puzzleSheet(){
   const s=ses();
   const body=()=>`${pzGrid(s.puzzle)}${CN[s.puzzle]==3&&!['333bf','333fm'].includes(s.puzzle)?`<div class="sh-s">SCRAMBLE TYPE</div><div class="chips" id="trn"><button data-t="" class="${!s.train?'on':''}">Normal</button>${TRAIN.map(([k,t])=>`<button data-t="${k}" class="${s.train==k?'on':''}">${t}</button>`).join('')}</div>${s.train=='pll'?caseChips('PLL cases','pllSet',Object.keys(PLL),s):''}${s.train=='oll'?caseChips('OLL cases','ollSet',Object.keys(OLL),s):''}<p class="mut" style="font-size:13px">Training scrambles are built from inverse algorithms, so the last layer case is random but the scramble can look familiar.</p>`:''}`;
   const bind=sh=>{
-    $$('[data-pz]',sh).forEach(b=>b.onclick=()=>{s.puzzle=b.dataset.pz;putSession(s);newScr();re(sh)});
+    $$('[data-pz]',sh).forEach(b=>b.onclick=()=>{switchPuzzle(s,b.dataset.pz);re(sh)});
     $$('#trn [data-t]',sh).forEach(b=>b.onclick=()=>{s.train=b.dataset.t||undefined;putSession(s);newScr();re(sh)});
     bindCaseChips(sh,s,()=>{putSession(s);newScr()});
   };
@@ -295,8 +300,19 @@ function renderTimer(){
   if(showD)$('#draw').innerHTML=n&&curScr&&!timerOnly?netSVG(n,curScr):`<div class="mut" style="display:grid;place-items:center;gap:6px;font-size:13px"><div style="width:38px;color:var(--ink)">${pzIcon(s.puzzle)}</div>${timerOnly?'Timer only':'No preview'}</div>`;
   if(showS){const vals=v.map(val),A=parseAvgs(S.cardAvgs).slice(0,3);
     $('#mini').innerHTML=A.map(a=>[a.k.toUpperCase(),curA(vals,a)]).concat([['MEAN',sessMean(vals)]]).map(([k,x])=>`<div class="st"><span class="cap">${k}</span><b>${fmt(x)}</b></div>`).join('')}
+  requestAnimationFrame(centerTime);
 }
 
+/* keep the time in the middle of the screen, without covering the scramble or the buttons */
+function centerTime(){
+  if(ui.tab!='timer'||document.body.classList.contains('focus'))return;
+  const box=$('#tz'),r=box.getBoundingClientRect();if(!r.height)return;
+  const el=tEl.hidden?$('#typeBox'):tEl,top=r.top+el.offsetTop,bot=top+el.offsetHeight;// offsets ignore the transform
+  const want=window.innerHeight/2-(top+bot)/2,sub=subEl.offsetHeight+22;
+  const lo=r.top+14-top,hi=r.bottom-6-sub-bot;
+  box.style.setProperty('--ty',Math.round(Math.max(Math.min(lo,0),Math.min(hi,want)))+'px');
+}
+addEventListener('resize',()=>requestAnimationFrame(centerTime));
 /* ---------- solve detail ---------- */
 function detail(id){
   const s=state.solves.find(x=>x.id==id);if(!s)return;
@@ -448,36 +464,70 @@ function editSession(id){
       <div class="sh-s">PHASE NAMES</div><div class="grid" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))">${Array.from({length:d.phases},(_,i)=>`<input data-pn="${i}" value="${esc(d.pn[i]||'')}" placeholder="Phase ${i+1}">`).join('')}</div>`:''}
     <div class="sh-s">PUZZLE</div>${pzGrid(d.puzzle)}
     ${CN[d.puzzle]==3&&!['333bf','333fm'].includes(d.puzzle)?`<div class="sh-s">SCRAMBLE TYPE</div><div class="chips" id="eTr"><button data-t="" class="${!d.train?'on':''}">Normal</button>${TRAIN.map(([k,t])=>`<button data-t="${k}" class="${d.train==k?'on':''}">${t}</button>`).join('')}</div>${d.train=='pll'?caseChips('PLL cases','pllSet',Object.keys(PLL),d):''}${d.train=='oll'?caseChips('OLL cases','ollSet',Object.keys(OLL),d):''}`:''}
-    <div class="row" style="margin-top:18px">${ex?`<button id="ePin" class="btn">${d.pin?'Unpin':'Pin'}</button><button id="eDel" class="btn dan tint">${I(IC.trash)}Delete</button>`:''}<span class="sp"></span><button id="eOk" class="btn pri">${ex?'Save':'Create'}</button></div>`;
+    <div class="row" style="margin-top:18px">${ex?`<button id="ePin" class="btn">${d.pin?'Unpin':'Pin'}</button><button id="eDel" class="btn dan tint">${I(IC.trash)}Delete</button>`:''}<span class="sp"></span>${ex?'<span class="mut" style="font-size:13px">Changes save automatically</span>':'<button id="eOk" class="btn pri">Create</button>'}</div>`;
   const bind=sh=>{
-    $('#eN',sh).oninput=e=>d.name=e.target.value;
-    $$('#eT button',sh).forEach(b=>b.onclick=()=>{d.type=b.dataset.t;re(sh)});
-    $$('#eTr button',sh).forEach(b=>b.onclick=()=>{d.train=b.dataset.t||undefined;re(sh)});
-    $$('[data-ph]',sh).forEach(b=>b.onclick=()=>{d.phases=Math.max(2,Math.min(8,d.phases+ +b.dataset.ph));re(sh)});
-    $$('[data-pn]',sh).forEach(i=>i.oninput=()=>d.pn[+i.dataset.pn]=i.value);
-    $$('[data-pz]',sh).forEach(b=>b.onclick=()=>{d.puzzle=b.dataset.pz;re(sh)});
-    bindCaseChips(sh,d,()=>{});
-    $('#eOk',sh).onclick=()=>{d.name=d.name.trim()||PZN[d.puzzle];d.pn=d.pn.slice(0,d.phases);putSession(d);if(!ex||S.cur==d.id){setCfg('cur',d.id);lastId=null;curScr='';prevScrs=[]}closeSheet();newScr()};
+    let nT=0;
+    $('#eN',sh).oninput=e=>{d.name=e.target.value;clearTimeout(nT);nT=setTimeout(auto,400)};
+    $$('#eT button',sh).forEach(b=>b.onclick=()=>{d.type=b.dataset.t;auto();re(sh)});
+    $$('#eTr button',sh).forEach(b=>b.onclick=()=>{d.train=b.dataset.t||undefined;auto(true);re(sh)});
+    $$('[data-ph]',sh).forEach(b=>b.onclick=()=>{d.phases=Math.max(2,Math.min(8,d.phases+ +b.dataset.ph));auto();re(sh)});
+    $$('[data-pn]',sh).forEach(i=>i.oninput=()=>{d.pn[+i.dataset.pn]=i.value;clearTimeout(nT);nT=setTimeout(auto,400)});
+    $$('[data-pz]',sh).forEach(b=>b.onclick=()=>{if(ex){switchPuzzle(d,b.dataset.pz);auto()}else d.puzzle=b.dataset.pz;re(sh)});
+    bindCaseChips(sh,d,()=>auto(true));
+    const ok=$('#eOk',sh);if(ok)ok.onclick=()=>{d.name=d.name.trim()||PZN[d.puzzle];d.pn=d.pn.slice(0,d.phases);putSession(d);if(!ex||S.cur==d.id){setCfg('cur',d.id);lastId=null;curScr='';prevScrs=[]}closeSheet();newScr()};
     if(ex){$('#ePin',sh).onclick=()=>{d.pin=!d.pin;putSession(d);closeSheet()};
       $('#eDel',sh).onclick=async()=>{if(state.sessions.length<2){toast('Keep at least one session');return}const n=solvesOf(d.id).length;if(await ask(`Delete “${d.name}” and its ${n} solve${n==1?'':'s'}?`)){delSolves(solvesOf(d.id).map(x=>x.id));state.sessions=state.sessions.filter(x=>x.id!=d.id);saveLocal();op('s',d.id,null);if(S.cur==d.id)setCfg('cur',state.sessions[0].id);closeSheet();curScr='';newScr()}}}
   };
+  /* existing sessions save themselves on every change (phase names you typed survive switching type and back) */
+  function auto(rescr){if(!ex)return;const keep={...d,name:d.name.trim()||PZN[d.puzzle]};putSession(keep);Object.assign(ex,keep);if(rescr&&S.cur==d.id){curScr=genScr(keep)}if(S.cur==d.id)renderTimer()}
   const re=sh=>{const st=sh.scrollTop;$('#eBody',sh).innerHTML=body();bind(sh);sh.scrollTop=st};
   openSheet(ex?'Edit Session':'New Session','<div id="eBody">'+body()+'</div>',bind);
 }
 
 /* ---------- tools ---------- */
 function tools(){
-  const T=[['to',IC.timer,'#3d6cff','Timer Only','Just a timer. No scrambles are shown and solves are not saved.'],['so',IC.cube,'#14b866','Scramble Only','Shows one scramble at a time with a preview. Tap Next for another.'],['sg',IC.list,'#ff9a3d','Scramble Generator','Make several scrambles at once to copy or share.'],['cx',IC.cross,'#f0357f','Cross Solver','Shortest cross for every colour, for the current or a typed scramble.'],['mt',IC.metro,'#7b55ff','Metronome','Steady beat to practise turning speed (TPS).'],['ca',IC.calc,'#5a5f6e','Calculator','Mean and WCA average of a list of times.']];
+  const T=[['to',IC.timer,'#3d6cff','Timer Only','Just a timer. No scrambles are shown and solves are not saved.'],['so',IC.cube,'#14b866','Scramble Only','Shows one scramble at a time with a preview. Tap Next for another.'],['sg',IC.list,'#ff9a3d','Scramble Generator','Make several scrambles at once to copy or share.'],['cx',IC.cross,'#f0357f','Cross Solver','Shortest cross for every colour, for the current or a typed scramble.'],['xc',IC.cross,'#0f9f63','Xcross Trainer','Cross plus a pair: practise, or see the shortest xcross for each slot.'],['mt',IC.metro,'#7b55ff','Metronome','Steady beat to practise turning speed (TPS).'],['ca',IC.calc,'#5a5f6e','Calculator','Mean and WCA average of a list of times.']];
   openSheet('Tools',T.map(([k,ic,c,t,d])=>`<button class="ses" data-tool="${k}"><div class="it" style="border:0;padding:0;gap:12px"><span class="ic" style="background:${c}">${I(ic)}</span><div class="lb"><b>${t}</b><small>${d}</small></div></div></button>`).join(''),sh=>{
     $$('[data-tool]',sh).forEach(b=>b.onclick=()=>{const k=b.dataset.tool;
       if(k=='to'){timerOnly=true;closeSheet();curScr='';go('timer');tEl.textContent=fmt(0);subEl.textContent=''}
-      if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='mt')metronome()})});
+      if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='xc')xcrossTool(curScr&&CN[ses().puzzle]==3?curScr:'');if(k=='mt')metronome()})});
 }
 const toolBack=()=>tools();
 function scrOnly(pz){const sc=scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${n?`<div style="margin:14px auto 0;max-width:340px">${netSVG(n,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
 function scrGen(){let L=[];const opts=PZ.map(([k,t])=>`<option value="${k}" ${k==ses().puzzle?'selected':''}>${t}</option>`).join('')+TRAIN.map(([k,t])=>`<option value="t:${k}">3x3 ${t}</option>`).join('');
   openSheet('Scramble Generator',`<div class="row"><select id="sgP" style="flex:1 1 160px">${opts}</select><input id="sgN" type="number" min="1" max="100" value="5" style="width:84px" aria-label="How many"><button id="sgG" class="btn pri">Generate</button></div><div id="sgOut" style="margin-top:12px"></div>`,sh=>{$('#sgG',sh).onclick=()=>{const p=$('#sgP',sh).value,n=Math.max(1,Math.min(100,+$('#sgN',sh).value||5));L=Array.from({length:n},()=>p.startsWith('t:')?trainScramble(p.slice(2)):scramble(p));$('#sgOut',sh).innerHTML=`<div class="scrl"><ol>${L.map(x=>`<li style="white-space:${p=='minx'?'pre-line':'normal'}">${esc(x)}</li>`).join('')}</ol></div><div class="row" style="margin-top:10px"><button id="sgC" class="btn tint">${I(IC.copy)}Copy all</button>${AB?`<button id="sgS" class="btn tint">${I(IC.share)}Share</button>`:''}</div>`;const t=L.map((x,i)=>`${i+1}. ${x}`).join('\n');$('#sgC',sh).onclick=()=>copy(t);const ss=$('#sgS',sh);if(ss)ss.onclick=()=>share(t)}},{back:toolBack})}
 function calc(){openSheet('Calculator',`<p class="mut" style="margin-top:0">Times separated by spaces, commas or new lines. DNF for a DNF, add + for a +2 (11.42+).</p><textarea id="caI" placeholder="12.74 11.97 11.80 13.79 11.11"></textarea><div id="caO" class="sg"></div>`,sh=>{const run=()=>{const v=$('#caI',sh).value.split(/[\s,]+/).filter(Boolean).map(t=>{const r=/^dnf$/i.test(t)?{t:0,p:2}:parseTime(/^\d+$/.test(t)?t+'.0':t);return r?(r.p==2?Infinity:r.t+(r.p?2000:0)):null}).filter(x=>x!=null);const ok=v.filter(isFinite);$('#caO',sh).innerHTML=[['COUNT',String(v.length)],['AVERAGE',fmt(avgOf(v))],['MEAN',fmt(meanOf(v))],['BEST',fmt(ok.length?Math.min(...ok):NaN)],['WORST',fmt(v.length?Math.max(...v):NaN)]].map(([k,x])=>`<div class="card"><span class="cap">${k}</span><div class="big" style="font-size:24px">${x}</div></div>`).join('')};$('#caI',sh).oninput=run;run()},{back:toolBack})}
+/* Xcross trainer / solver: shortest cross + one F2L pair for every slot */
+function xcrossTool(scr){
+  const COLN={U:'White',D:'Yellow',F:'Green',B:'Blue',R:'Red',L:'Orange'};
+  const AROUND={U:'FRBL',D:'FRBL',F:'URDL',B:'URDL',R:'UFDB',L:'UFDB'};
+  let face=LS.get('cl.xcF','D'),hide=LS.get('cl.xcH',true),run=0;
+  const body=()=>`<p class="mut" style="margin-top:0">Shortest cross plus one F2L pair (up to 11 moves) for each slot. Trainer mode hides the answers so you can look for the xcross yourself first.</p>
+    <textarea id="xcI" style="min-height:70px;font-family:var(--mono)">${esc(scr||'')}</textarea>
+    <div class="row" style="margin-top:8px"><button id="xcNew" class="btn pri">New scramble</button><button id="xcCur" class="btn">Current scramble</button><button id="xcGo" class="btn tint">Solve</button></div>
+    <div class="sh-s">CROSS COLOUR</div><div class="chips" id="xcF">${'DUFBRL'.split('').map(f=>`<button data-f="${f}" class="${f==face?'on':''}">${COLN[f]}</button>`).join('')}</div>
+    <div class="it" style="border:0"><div class="lb">Trainer mode<small>Answers stay hidden until you tap Show.</small></div><button class="tog" id="xcH" aria-pressed="${hide}" aria-label="Trainer mode"></button></div>
+    <div id="xcN" style="margin:4px auto 0;max-width:300px"></div><div id="xcO" style="margin-top:10px"></div>`;
+  const solve=sh=>{const sc=$('#xcI',sh).value.trim(),id=++run,o=$('#xcO',sh);$('#xcN',sh).innerHTML=sc?netSVG(3,sc):'';if(!sc){o.innerHTML='';return}
+    const sides=AROUND[face],slots=[0,1,2,3].map(i=>sides[i]+sides[(i+1)%4]);
+    o.innerHTML=`<div class="grp" style="background:var(--bg2)">${slots.map(sl=>`<div class="it" data-sl="${sl}"><span class="ic" style="background:linear-gradient(135deg,${COL[sl[0]]} 50%,${COL[sl[1]]} 50%);border:1px solid #0003"></span><div class="lb"><b>${COLN[sl[0]]}–${COLN[sl[1]]} pair</b><small class="xs">Solving…</small></div></div>`).join('')}</div>`;
+    let k=0;const next=()=>{if(id!=run||k>=slots.length)return;const sl=slots[k++],row=$(`[data-sl="${sl}"]`,o);
+      const sol=xcrossSolve(sc,face,sl,11),sm=$('.xs',row);
+      if(sol==null)sm.textContent='More than 11 moves';
+      else{const ob=crossOnBottom(sol,face),len=sol?sol.split(' ').length:0,txt=(ob.rot?ob.rot+' ':'')+(ob.moves||'(already solved)');
+        row.dataset.len=len;$('b',row).textContent+=` · ${len} move${len==1?'':'s'}`;
+        if(hide){sm.innerHTML=`<button class="btn sm tint">Show</button>`;$('button',sm).onclick=()=>{sm.style.fontFamily='var(--mono)';sm.style.color='var(--ink)';sm.textContent=txt}}
+        else{sm.style.fontFamily='var(--mono)';sm.style.color='var(--ink)';sm.textContent=txt}}
+      setTimeout(next,20)};setTimeout(next,40)};
+  const bind=sh=>{
+    $('#xcNew',sh).onclick=()=>{$('#xcI',sh).value=scramble('333');solve(sh)};
+    $('#xcCur',sh).onclick=()=>{$('#xcI',sh).value=curScr;solve(sh)};
+    $('#xcGo',sh).onclick=()=>solve(sh);
+    $$('#xcF [data-f]',sh).forEach(b=>b.onclick=()=>{face=b.dataset.f;LS.set('cl.xcF',face);$$('#xcF button',sh).forEach(x=>x.classList.toggle('on',x==b));solve(sh)});
+    $('#xcH',sh).onclick=e=>{hide=!hide;LS.set('cl.xcH',hide);e.currentTarget.setAttribute('aria-pressed',hide);solve(sh)};
+    if(!scr)$('#xcI',sh).value=scramble('333');solve(sh)};
+  openSheet('Xcross Trainer',body(),bind,{back:toolBack});
+}
 function crossTool(scr){
   const COLN={U:'White',D:'Yellow',F:'Green',B:'Blue',R:'Red',L:'Orange'};
   openSheet('Cross Solver',`<p class="mut" style="margin-top:0">Shortest cross for each colour (WCA orientation: white top, green front). Each answer starts with the rotation that puts that cross on the bottom.</p><textarea id="cxI" style="min-height:70px;font-family:var(--mono)">${esc(scr||'')}</textarea><div class="row" style="margin-top:8px"><button id="cxR" class="btn pri">Solve</button><button id="cxN" class="btn">Use current scramble</button></div><div id="cxO" style="margin-top:12px"></div>`,sh=>{
@@ -542,7 +592,7 @@ function renderSettings(){
   const nav=(k,ic,c,t,d)=>`<button class="it" data-pg="${k}"><span class="ic" style="background:${c}">${I(ic)}</span><div class="lb"><b style="font-weight:600">${t}</b>${d?`<small>${d}</small>`:''}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`;
   const back=t=>`<div class="hdr"><button class="btn sm tint" data-pg="">${I(IC.back)}Settings</button></div><h1>${t}</h1>`;
   let h='';
-  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import from csTimer, export')}${nav('about',IC.info,'#5a5f6e','About','')}</div>`;
+  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about',IC.info,'#5a5f6e','About','')}</div>`;
   else if(p=='general')h=back('General')+`<div class="gh">TIMER SETTINGS</div><div class="grp">
     ${tog('insp','Use inspection','WCA rules: +2 after the limit, DNF 2 seconds later.')}
     ${step('inspSec','Inspection time','',1,5,60,v=>v+'s')}
@@ -579,13 +629,13 @@ function renderSettings(){
   else if(p=='data')h=back('Data')+`<div class="grp"><div class="it"><span id="syncSt"></span></div></div>
     <div class="gh">BACKUP</div><div class="grp">
     <div class="it"><div class="lb">Cubeline backup<small>All sessions and solves.</small></div><button id="expC" class="btn sm tint">${AB?'Save file':'Copy'}</button><button id="expS" class="btn sm tint" ${AB?'':'hidden'}>Share</button></div>
-    <div class="it"><div class="lb">Import<small>A Cubeline backup or a csTimer export file. Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
+    <div class="it"><div class="lb">Import times<small>A Cubeline backup or an export from another timer (csTimer works). Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
     <div class="it"><div class="lb">Export for csTimer<small>Opens in csTimer with Import data.</small></div><button id="expT" class="btn sm tint">${AB?'Save file':'Copy'}</button></div></div>
     <div class="gh">DANGER ZONE</div><div class="grp"><div class="it"><div class="lb">Clear this session<small>Deletes all solves in “${esc(ses().name)}”.</small></div><button id="clrS" class="btn sm dan tint">Clear</button></div></div>`;
   else if(p=='about')h=back('About')+`<div class="card"><div class="row"><div style="width:56px;height:56px;border-radius:14px;background:var(--acg);display:grid;place-items:center;color:#fff">${pzIcon('333')}</div><div><b style="font-size:20px">Cubeline</b><div class="mut">Version ${VERSION}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>`;
   el.innerHTML=h;
   const re=()=>{const st=el.scrollTop;renderSettings();el.scrollTop=st};
-  $$('[data-pg]',el).forEach(b=>b.onclick=()=>{ui.setPage=b.dataset.pg;saveUI();renderSettings();el.scrollTop=0});
+  $$('[data-pg]',el).forEach(b=>b.onclick=()=>{ui.setPage=b.dataset.pg;saveUI();el.classList.remove('nav');void el.offsetWidth;el.classList.add('nav');renderSettings();el.scrollTop=0});
   $$('[data-tg]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.tg;setCfg(k,!S[k]);b.setAttribute('aria-pressed',!!S[k])});
   $$('[data-sk]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.sk,v=k=='prec'?+b.dataset.sv:b.dataset.sv;setCfg(k,v);re()});
   $$('[data-st]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.st;setCfg(k,Math.max(+b.dataset.mn,Math.min(+b.dataset.mx,Math.round((S[k]+ +b.dataset.d)*100)/100)));re()});
@@ -616,7 +666,7 @@ function render(){
   $$('.view').forEach(v=>v.classList.toggle('on',v.id=='v-'+ui.tab));
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==ui.tab));
   if(ui.tab!='stats'&&trendRO){trendRO.disconnect();trendRO=null}
-  ({timer:renderTimer,times:renderTimes,stats:renderStats,sessions:renderSessions,settings:renderSettings})[ui.tab]();
+  ({timer:renderTimer,times:renderTimes,stats:renderStats,sessions:renderSessions,settings:renderSettings,algs:()=>window.renderAlgs&&window.renderAlgs()})[ui.tab]();
 }
 /* Android back button */
 window.onAndroidBack=function(){
@@ -630,6 +680,7 @@ window.onAndroidBack=function(){
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&T.st!='running'&&T.st!='idle'){cancelInsp()}});
 
+window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,sheetOpen,ui,saveUI,render};
 applyTheme();curScr=genScr();render();
 setTimeout(initDb,0);
 }
