@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'com.cubeline.timer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.cubeline.timer'
+        minSdk 24
+        targetSdk 34
+        versionCode runNumber
+        versionName "2.0.${runNumber}"
+    }
+
+    // A fixed key, so every new build installs over the old one and keeps your times.
+    signingConfigs {
+        fixed {
+            storeFile file('cubeline.keystore')
+            storePassword 'cubeline'
+            keyAlias 'cubeline'
+            keyPassword 'cubeline'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    // The app shows the same web files as the web version (the "web" folder).
+    sourceSets {
+        main {
+            assets.srcDirs = ['../web']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
