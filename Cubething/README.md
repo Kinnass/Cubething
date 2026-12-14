@@ -18,7 +18,8 @@ Download link that always points to the newest build:
 
 1. Open the link above (or the Releases page) on your phone and download `Cubeline.apk`.
 2. Tap the downloaded file. If Android asks, allow your browser to "install unknown apps".
-3. Updates install over the old version and keep your times, because every build
+3. From now on the app checks for new builds when it opens (Settings → About → Updates)
+   and asks you to tap Install. Updates install over the old version and keep your times, because every build
    is signed with the same key (`app/cubeline.keystore`).
 
 ## Folders

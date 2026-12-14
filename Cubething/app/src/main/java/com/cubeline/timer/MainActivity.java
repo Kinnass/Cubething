@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private TextToSpeech tts;
     private ValueCallback<Uri[]> fileCallback;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -94,8 +95,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         tts = new TextToSpeech(this, status -> { });
 
+        updater = new Updater(this);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(START_URL);
+        else {
+            web.loadUrl(START_URL);
+            if (updater.auto()) web.postDelayed(() -> updater.check(false), 2500);
+        }
     }
 
     @Override
@@ -124,6 +129,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (updater != null) updater.release();
         if (tts != null) tts.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -131,6 +137,18 @@ public class MainActivity extends Activity {
 
     /** Small set of phone features the web app can use (window.AndroidBridge). */
     private class Bridge {
+        @JavascriptInterface
+        public void checkUpdate() { runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface
+        public boolean getAutoUpdate() { return updater.auto(); }
+
+        @JavascriptInterface
+        public void setAutoUpdate(boolean on) { updater.setAuto(on); }
+
+        @JavascriptInterface
+        public String build() { return String.valueOf(updater.installedBuild()); }
+
         @JavascriptInterface
         public void copy(String text) {
             runOnUiThread(() -> {

@@ -1,6 +1,6 @@
 /* Cubeline — app */
 {
-const VERSION='2.1.0';
+const VERSION='2.2.0';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -592,7 +592,7 @@ function renderSettings(){
   const nav=(k,ic,c,t,d)=>`<button class="it" data-pg="${k}"><span class="ic" style="background:${c}">${I(ic)}</span><div class="lb"><b style="font-weight:600">${t}</b>${d?`<small>${d}</small>`:''}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`;
   const back=t=>`<div class="hdr"><button class="btn sm tint" data-pg="">${I(IC.back)}Settings</button></div><h1>${t}</h1>`;
   let h='';
-  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about',IC.info,'#5a5f6e','About','')}</div>`;
+  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about',IC.info,'#5a5f6e','About',AB&&AB.checkUpdate?'Version and updates':'')}</div>`;
   else if(p=='general')h=back('General')+`<div class="gh">TIMER SETTINGS</div><div class="grp">
     ${tog('insp','Use inspection','WCA rules: +2 after the limit, DNF 2 seconds later.')}
     ${step('inspSec','Inspection time','',1,5,60,v=>v+'s')}
@@ -632,7 +632,7 @@ function renderSettings(){
     <div class="it"><div class="lb">Import times<small>A Cubeline backup or an export from another timer (csTimer works). Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
     <div class="it"><div class="lb">Export for csTimer<small>Opens in csTimer with Import data.</small></div><button id="expT" class="btn sm tint">${AB?'Save file':'Copy'}</button></div></div>
     <div class="gh">DANGER ZONE</div><div class="grp"><div class="it"><div class="lb">Clear this session<small>Deletes all solves in “${esc(ses().name)}”.</small></div><button id="clrS" class="btn sm dan tint">Clear</button></div></div>`;
-  else if(p=='about')h=back('About')+`<div class="card"><div class="row"><div style="width:56px;height:56px;border-radius:14px;background:var(--acg);display:grid;place-items:center;color:#fff">${pzIcon('333')}</div><div><b style="font-size:20px">Cubeline</b><div class="mut">Version ${VERSION}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>`;
+  else if(p=='about')h=back('About')+`<div class="card"><div class="row"><div style="width:56px;height:56px;border-radius:14px;background:var(--acg);display:grid;place-items:center;color:#fff">${pzIcon('333')}</div><div><b style="font-size:20px">Cubeline</b><div class="mut">Version ${VERSION}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>${AB&&AB.checkUpdate?`<div class="gh" style="margin-top:18px">UPDATES</div><div class="grp"><div class="it"><div class="lb">Check for updates when the app opens<small>If a new build is out, Cubeline downloads it and Android asks you to tap Install. Your times are kept.</small></div><button class="tog" id="auUp" aria-pressed="${!!AB.getAutoUpdate()}" aria-label="Check for updates automatically"></button></div><div class="it"><div class="lb">Installed build ${esc(AB.build())}</div><button id="chUp" class="btn sm tint">Check now</button></div></div>`:''}`;
   el.innerHTML=h;
   const re=()=>{const st=el.scrollTop;renderSettings();el.scrollTop=st};
   $$('[data-pg]',el).forEach(b=>b.onclick=()=>{ui.setPage=b.dataset.pg;saveUI();el.classList.remove('nav');void el.offsetWidth;el.classList.add('nav');renderSettings();el.scrollTop=0});
@@ -648,6 +648,8 @@ function renderSettings(){
   const bp=$('#bgPick',el);if(bp)bp.onclick=()=>pickFile('image/*',(data)=>{const im=new Image();im.onload=()=>{const m=1400,sc=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);const sm=document.createElement('canvas');sm.width=sm.height=16;sm.getContext('2d').drawImage(c,0,0,16,16);const px=sm.getContext('2d').getImageData(0,0,16,16).data;let L=0;for(let i=0;i<px.length;i+=4)L+=lum('#'+[px[i],px[i+1],px[i+2]].map(v=>v.toString(16).padStart(2,'0')).join(''));L/=256;
     let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>1.6e6&&q>.4){q-=.12;d=c.toDataURL('image/jpeg',q)}if(!LS.set('cl.bgimg',{d,l:L})){toast('That image is too big to keep');return}applyTheme();re();toast('Background set')};im.onerror=()=>toast('Could not open that image');im.src=data},true);
   const br=$('#bgRm',el);if(br)br.onclick=()=>{try{localStorage.removeItem('cl.bgimg')}catch(e){}applyTheme();re()};
+  const au=$('#auUp',el);if(au)au.onclick=()=>{const v=!AB.getAutoUpdate();AB.setAutoUpdate(v);au.setAttribute('aria-pressed',v)};
+  const cu=$('#chUp',el);if(cu)cu.onclick=()=>{AB.checkUpdate();toast('Checking for updates…')};
   const sy=$('#syncSt',el);if(sy)renderSync(sy);
   const stamp=()=>new Date().toISOString().slice(0,10);
   const ec=$('#expC',el);if(ec)ec.onclick=()=>{const t=JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves});AB?saveFile(`cubeline-backup-${stamp()}.json`,t):copy(t)};
