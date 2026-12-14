@@ -202,6 +202,9 @@ public class MainActivity extends Activity {
                 try { c = Color.parseColor(color); } catch (Exception e) { c = dark ? Color.BLACK : Color.WHITE; }
                 getWindow().setStatusBarColor(c);
                 getWindow().setNavigationBarColor(c);
+                // Android 9+ draws a thin divider above the navigation buttons; give it the same colour so no line shows
+                if (Build.VERSION.SDK_INT >= 28) getWindow().setNavigationBarDividerColor(c);
+                if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
                 web.setBackgroundColor(c);
                 View d = getWindow().getDecorView();
                 int f = d.getSystemUiVisibility();
