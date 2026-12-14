@@ -77,7 +77,7 @@ window.renderAlgs=function(){
     return}
   const t=stats(set),txt=set.kind=='text';
   const shown=set.cases.filter(c=>A.filt=='all'||(A.filt=='learn'?P(set,c).s<2:P(set,c).s==2));
-  el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span>${txt?'':`<button class="btn sm pri" id="aDrill">${I(IC.timer)}Drill</button>`}</div>
+  el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span>${txt?'':`<button class="btn sm tint" id="aDrill">${I(IC.timer)}Drill</button>`}</div>
     <h1>${esc(set.name)}</h1><p class="mut" style="margin:-4px 0 10px">${esc(set.desc||'')}</p>
     ${txt?'':`<div class="row" style="justify-content:space-between"><div class="seg filt">${[['all','All'],['learn','To learn'],['done','Learned']].map(([k,l])=>`<button data-f="${k}" class="${A.filt==k?'on':''}">${l}</button>`).join('')}</div>
     <div class="lgd"><span><i class="st0"></i>New</span><span><i class="st1"></i>Learning</span><span><i class="st2"></i>Learned</span></div></div>

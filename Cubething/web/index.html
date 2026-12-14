@@ -231,9 +231,9 @@ body.bgL #toast{background:#fff;color:#000}body.bgD #toast{background:#111;color
 #v-settings.nav>*{animation:vin .26s ease-out}
 #tz>#time,#tz>#sub,#tz>#typeBox{transform:translateY(var(--ty,0px));transition:transform .25s}
 body.focus:not(.nohide) #tz>#time,body.focus:not(.nohide) #tz>#sub{transform:none}
-.topbar{display:flex;align-items:center;gap:8px}
-.topbar .tbar{min-width:0}
-#algBtn{margin-left:auto;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;color:var(--ac)}
+.topbar{display:flex;align-items:stretch;gap:8px}
+.topbar .tbar{min-width:0;align-self:stretch}
+#algBtn{margin-left:auto;flex:none;display:flex;align-items:center;gap:6px;min-height:0;padding:0 14px;font-weight:600;font-size:14px;color:var(--ac)}
 #algBtn svg{width:18px;height:18px}
 body.bgL #app #algBtn{color:var(--ink)}
 body.focus .topbar #algBtn{visibility:hidden}
