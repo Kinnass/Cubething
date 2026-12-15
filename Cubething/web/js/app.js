@@ -45,10 +45,10 @@ function csvRows(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).fil
   const cnt=c=>lines.slice(0,5).reduce((a,l)=>a+l.split(c).length-1,0);const dl=['\t',';',',','|'].sort((a,b)=>cnt(b)-cnt(a))[0];
   const row=l=>{const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch=='"'&&l[i+1]=='"'){cur+='"';i++}else if(ch=='"')q=false;else cur+=ch}else if(ch=='"')q=true;else if(ch==dl){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
   return lines.map(row)}
-const KEYS={t:/^(time|times|result|solve.?time|duration|value|ms|millis|time.?ms|elapsed|final.?time|raw.?time|solve)$/,s:/scr|scramble/,d:/date|timestamp|created|when|day|^at$|started|ended/,p:/pen|dnf|plus|\+2|state|status/,c:/comment|note|remark/,z:/puzzle|event|cube|category|type|scr.?type|discipline/,n:/session|group|folder|list/};
+const KEYS={t:/^(time|times|result|solve.?time|duration|value|ms|millis|time.?ms|time.?millis|time.?msec|elapsed|final.?time|raw.?time|solve)$/,s:/scr|scramble/,d:/date|timestamp|created|when|day|^at$|started|ended/,p:/pen|dnf|plus|\+2|state|status/,c:/comment|note|remark/,z:/puzzle|event|cube|category|type|scr.?type|discipline/,n:/session|group|folder|list/};
 function colOf(names,k){const i=names.findIndex(n=>KEYS[k].test(n));return i<0?null:i}
 function objsToSolves(arr,ctx){/* arr of plain objects */const out=[];
-  for(const o of arr){if(!o||typeof o!='object')continue;const ks=Object.keys(o),low=ks.map(k=>k.toLowerCase().replace(/[\s_-]/g,''));
+  for(const o of arr){if(!o||typeof o!='object')continue;const ks=Object.keys(o),low=ks.map(k=>k.toLowerCase().replace(/[^a-z0-9+]/g,''));
     const g=k=>{const i=colOf(low,k);return i==null?undefined:o[ks[i]]};let tv=g('t');const msK=low.some(k=>/ms|millis/.test(k));
     if(tv==null||typeof tv=='object')continue;let ms=msK||(typeof tv=='number'&&Number.isInteger(tv)&&tv>=1000);
     const r=parseT(tv,ms);if(!r)continue;let p=r.p;low.forEach((k,i)=>{if(!KEYS.p.test(k))return;const pv=o[ks[i]];if(pv==null||pv===false||pv===''||pv===0&&!/pen/.test(k))return;const ps=String(pv).toLowerCase();
@@ -60,23 +60,28 @@ function collectJson(j,ctx,out){if(Array.isArray(j)){if(j.some(x=>x&&typeof x=='
 function importGeneric(text){let rows=[];text=String(text||'').trim();
   let j=null;try{j=JSON.parse(text)}catch(e){}
   if(j&&typeof j=='object')collectJson(j,{n:null,pz:null},rows);
-  else{const r=csvRows(text);if(!r.length)throw 0;const head=r[0].map(x=>x.toLowerCase().replace(/[\s_-]/g,''));
-    const hasHead=head.some(h=>KEYS.t.test(h))&&!parseT(r[0][head.findIndex(h=>KEYS.t.test(h))]);
-    if(hasHead)rows=objsToSolves(r.slice(1).map(v=>Object.fromEntries(r[0].map((h,i)=>[h,v[i]]))),{n:null,pz:null});
+  else{let r=csvRows(text);if(!r.length)throw 0;const nrm=x=>x.toLowerCase().replace(/[^a-z0-9+]/g,'');
+    /* the header may come after a label line (Cube X files start with "document:") */
+    const hi=r.slice(0,5).findIndex(x=>x.length>1&&x.some(h=>KEYS.t.test(nrm(h))));const hasHead=hi>=0;
+    if(hasHead){const H=r[hi];rows=objsToSolves(r.slice(hi+1).filter(v=>v.length>1).map(v=>Object.fromEntries(H.map((h,i)=>[h,v[i]]))),{n:null,pz:null})}
+    else if(r[0].length==1&&/:\s*$/.test(r[0][0]))r=r.slice(1);
     else{/* no header: Twisty Timer style "time;scramble;date[;DNF/+2]" or just a list of times */
       const w=Math.max(...r.map(x=>x.length));let ti=-1,bestN=0;for(let i=0;i<w;i++){const n=r.filter(x=>parseT(x[i])&&/[\d]/.test(x[i])&&!/^\d{9,}$/.test(x[i])).length;if(n>bestN){bestN=n;ti=i}}
-      if(ti<0||bestN<r.length*.5)throw 0;const ints=r.every(x=>/^\d+$/.test(x[ti]||''));const ms=ints&&r.some(x=>+x[ti]>=1000);
+      if(!hasHead){if(ti<0||bestN<r.length*.5)throw 0;const ints=r.every(x=>/^\d+$/.test(x[ti]||''));const ms=ints&&r.some(x=>+x[ti]>=1000);
       for(const x of r){const t=parseT(x[ti],ms);if(!t)continue;let d=null,s='',p=t.p,c='';
         x.forEach((v,i)=>{if(i==ti||!v)return;const dd=/\d{4}|\d{9,}/.test(v)&&!/[RUFLDB]'?2?\s+[RUFLDB]/.test(v)?parseD(v):null;
           if(dd&&!d)d=dd;else if(/^(dnf|\+2|1|2)$/i.test(v)&&i>ti){if(/dnf|2/i.test(v)&&!/\+2/.test(v))p=2;else p=Math.max(p,1)}else if(/[RUFLDBrufldbxyz/\\(]/.test(v)&&/\s/.test(v)&&!s)s=v;else if(!c&&i>ti)c=v});
-        rows.push({t:t.t,p,d,s,c,pz:null,n:null})}}}
+        rows.push({t:t.t,p,d,s,c,pz:null,n:null})}}}}
   rows=rows.filter(x=>isFinite(x.t)&&x.t>=0&&(x.t>0||x.p==2));if(!rows.length)throw 0;
-  const have=new Set(state.solves.map(x=>x.s+'|'+x.d+'|'+x.t)),byKey=new Map();let base=Date.now()-rows.length*60000,ns=0,nv=0;
+  const have=new Set(state.solves.map(x=>x.s+'|'+x.d+'|'+x.t)),byKey=new Map();let base=Date.now()-rows.length*60000,ns=0,nv=0,fx=0;
+  const bySD=new Map();state.solves.forEach(x=>{if(x.s)bySD.set(x.s+'|'+x.d,x)});
   rows.forEach((x,i)=>{if(!x.d)x.d=base+i*60000});
-  for(const x of rows){if(have.has(x.s+'|'+x.d+'|'+x.t))continue;const pz=x.pz||'333',k=(x.n||'')+'|'+pz;let s=byKey.get(k);
+  for(const x of rows){if(have.has(x.s+'|'+x.d+'|'+x.t))continue;const pz=x.pz||'333',k=(x.n||'')+'|'+pz;
+    const old=x.s&&bySD.get(x.s+'|'+x.d);if(old){if(old.t==x.t*1000||old.t!=x.t&&old.pz==pz){old.t=x.t;old.p=x.p;op('v',old.id,strip(old));fx++;if(!byKey.has(k)){const os=state.sessions.find(y=>y.id==old.sid);if(os)byKey.set(k,os)}}continue}
+    let s=byKey.get(k);
     if(!s){const nm=('Cube X · '+(x.n||PZN[pz]||pz)).slice(0,40);s=state.sessions.find(y=>y.name==nm&&y.puzzle==pz);if(!s){s=newSes({name:nm,puzzle:pz,type:'std'});putSession(s);ns++}byKey.set(k,s)}
     const so={id:rid(),sid:s.id,t:x.t,p:x.p,d:x.d,s:x.s,pz};if(x.c)so.c=x.c;state.solves.push(so);op('v',so.id,strip(so));nv++}
-  state.solves.sort((a,b)=>a.d-b.d);saveLocal();return[byKey.size,nv]}
+  state.solves.sort((a,b)=>a.d-b.d);saveLocal();return[byKey.size,nv,fx]}
 
 /* ---------- settings ---------- */
 const ACC=[['#3d6cff','#5aa9ff'],['#ff4f45','#ffa23a'],['#0f9f63','#7fd45a'],['#f0357f','#ff8a5c'],['#008f95','#36d1c4'],['#7b55ff','#c06bff'],['#e0a100','#ffd447'],['#5a5f6e','#8f95a5']];
@@ -654,7 +659,7 @@ function importBackup(text){
   let j=null;text=String(text||'').replace(/^\uFEFF/,'');try{j=JSON.parse(text)}catch(e){
     /* exports with a label in front (Cube X starts with "document:") */
     const i=text.indexOf('{'),k=text.lastIndexOf('}');if(i>=0&&k>i)try{j=JSON.parse(text.slice(i,k+1));text=text.slice(i,k+1)}catch(e2){}}
-  const gen=()=>{const[a,b]=importGeneric(text);return b?`Imported ${b} solves into ${a} session${a==1?"":"s"}`:"Nothing new: you already have all those solves"};
+  const gen=()=>{const[a,b,c]=importGeneric(text);if(c)return `Fixed ${c} solve time${c==1?"":"s"}`+(b?` and imported ${b} new solves`:'');return b?`Imported ${b} solves into ${a} session${a==1?"":"s"}`:"Nothing new: you already have all those solves"};
   if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return b?`Imported ${b} solves into ${a} session${a==1?'':'s'}`:'Nothing new: you already have all those solves'}
   if(!Array.isArray(j.sessions)||!Array.isArray(j.solves))return gen();let a=0,b=0;const hs=new Set(state.sessions.map(x=>x.id)),hv=new Set(state.solves.map(x=>x.id));
   for(const x of j.sessions)if(x&&x.id&&!hs.has(x.id)){putSession({id:String(x.id),name:String(x.name||'Imported').slice(0,40),type:TYPES[x.type]?x.type:'std',puzzle:PZN[x.puzzle]?x.puzzle:'333',phases:+x.phases||4,pn:Array.isArray(x.pn)?x.pn.map(String):[],created:+x.created||Date.now(),...(x.train&&TRN[x.train]?{train:x.train}:{}),...(x.pin?{pin:true}:{})});a++}
