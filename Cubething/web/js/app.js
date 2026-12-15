@@ -73,15 +73,15 @@ function importGeneric(text){let rows=[];text=String(text||'').trim();
           if(dd&&!d)d=dd;else if(/^(dnf|\+2|1|2)$/i.test(v)&&i>ti){if(/dnf|2/i.test(v)&&!/\+2/.test(v))p=2;else p=Math.max(p,1)}else if(/[RUFLDBrufldbxyz/\\(]/.test(v)&&/\s/.test(v)&&!s)s=v;else if(!c&&i>ti)c=v});
         rows.push({t:t.t,p,d,s,c,pz:null,n:null})}}}}
   rows=rows.filter(x=>isFinite(x.t)&&x.t>=0&&(x.t>0||x.p==2));if(!rows.length)throw 0;
-  const have=new Set(state.solves.map(x=>x.s+'|'+x.d+'|'+x.t)),byKey=new Map();let base=Date.now()-rows.length*60000,ns=0,nv=0,fx=0;
+  const have=new Set(state.solves.map(x=>x.s+'|'+x.d+'|'+x.t)),byKey=new Map();let base=Date.now()-rows.length*60000,ns=0,nv=0,fx=0,dup=0;
   const bySD=new Map();state.solves.forEach(x=>{if(x.s)bySD.set(x.s+'|'+x.d,x)});
   rows.forEach((x,i)=>{if(!x.d)x.d=base+i*60000});
-  for(const x of rows){if(have.has(x.s+'|'+x.d+'|'+x.t))continue;const pz=x.pz||'333',k=(x.n||'')+'|'+pz;
+  for(const x of rows){if(have.has(x.s+'|'+x.d+'|'+x.t)){dup++;continue}const pz=x.pz||'333',k=(x.n||'')+'|'+pz;
     const old=x.s&&bySD.get(x.s+'|'+x.d);if(old){if(old.t==x.t*1000||old.t!=x.t&&old.pz==pz){old.t=x.t;old.p=x.p;op('v',old.id,strip(old));fx++;if(!byKey.has(k)){const os=state.sessions.find(y=>y.id==old.sid);if(os)byKey.set(k,os)}}continue}
     let s=byKey.get(k);
     if(!s){const nm=('Cube X · '+(x.n||PZN[pz]||pz)).slice(0,40);s=state.sessions.find(y=>y.name==nm&&y.puzzle==pz);if(!s){s=newSes({name:nm,puzzle:pz,type:'std'});putSession(s);ns++}byKey.set(k,s)}
     const so={id:rid(),sid:s.id,t:x.t,p:x.p,d:x.d,s:x.s,pz};if(x.c)so.c=x.c;state.solves.push(so);op('v',so.id,strip(so));nv++}
-  state.solves.sort((a,b)=>a.d-b.d);saveLocal();return[byKey.size,nv,fx]}
+  state.solves.sort((a,b)=>a.d-b.d);saveLocal();return[byKey.size,nv,fx,dup]}
 
 /* ---------- settings ---------- */
 const ACC=[['#3d6cff','#5aa9ff'],['#ff4f45','#ffa23a'],['#0f9f63','#7fd45a'],['#f0357f','#ff8a5c'],['#008f95','#36d1c4'],['#7b55ff','#c06bff'],['#e0a100','#ffd447'],['#5a5f6e','#8f95a5']];
@@ -184,7 +184,7 @@ function parseTime(t){t=String(t).trim();if(!t)return null;if(/^dnf$/i.test(t))r
   if(!isFinite(ms)||ms<0)return null;return{t:Math.round(ms),p:plus?1:0}}
 
 /* ---------- ui helpers ---------- */
-let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2000)}
+let toastT=0;function toast(t,ms=2000){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),ms)}
 function ask(text,yes='Delete'){return new Promise(res=>{$('#dlgT').textContent=text;$('#dlgY').textContent=yes;$('#dlg').classList.add('on');const done=v=>{$('#dlg').classList.remove('on');$('#dlgY').onclick=$('#dlgN').onclick=null;res(v)};$('#dlgY').onclick=()=>done(true);$('#dlgN').onclick=()=>done(false)})}
 async function confirmDel(t){return !S.confirmDel||ask(t)}
 async function copy(t){if(AB&&AB.copy){AB.copy(t);toast('Copied');return}try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(_){toast('Copy failed')}a.remove()}}
@@ -637,19 +637,19 @@ const CSTR={'333':'333','222':'222so','444':'444wca','555':'555wca','666':'666wc
 function importCsTimer(text){
   const j=JSON.parse(text);let sd={};
   try{sd=j.properties&&j.properties.sessionData;if(typeof sd=='string')sd=JSON.parse(sd)}catch(e){sd={}}sd=sd||{};
-  let ns=0,nv=0;const have=new Set(state.solves.map(x=>x.s+'|'+x.d));
+  let ns=0,nv=0,dup=0;const have=new Set(state.solves.map(x=>x.s+'|'+x.d));
   for(const key of Object.keys(j).filter(k=>/^session\d+$/.test(k)).sort((a,b)=>+a.slice(7)-+b.slice(7))){
     const arr=Array.isArray(j[key])?j[key]:(()=>{try{return JSON.parse(j[key])}catch(e){return []}})();if(!arr.length)continue;
     const num=key.slice(7),info=sd[num]||{},type=(info.opt&&info.opt.scrType)||info.scrType||'333';
     const pz=CST[type]||(type.startsWith('222')?'222':type.startsWith('444')?'444':type.startsWith('555')?'555':'333');
     const nm=String(info.name??('csTimer '+num)).slice(0,40);let s=null,used=false;const sesFor=()=>{if(!s){s=state.sessions.find(y=>y.name==nm&&y.puzzle==pz);if(!s){s=newSes({name:nm,puzzle:pz,type:pz=='333'&&!CST[type]?'play':'std'});putSession(s)}}if(!used){used=true;ns++}return s};
     for(const e of arr){if(!Array.isArray(e)||!Array.isArray(e[0]))continue;const pen=e[0][0],t=e[0][1];if(!isFinite(t))continue;
-      const d=(+e[3]||Date.now()/1000)*1000,sc=String(e[1]||'');if(have.has(sc+'|'+d))continue;
+      const d=(+e[3]||Date.now()/1000)*1000,sc=String(e[1]||'');if(have.has(sc+'|'+d)){dup++;continue}
       const so={id:rid(),sid:sesFor().id,t:Math.round(t),p:pen==-1?2:pen==2000||pen==1||pen==2?1:0,d,s:sc,pz};if(e[2])so.c=String(e[2]);
       if(e[0].length>2){const c=e[0].slice(2).reverse().map(Number).filter(isFinite);if(c.length){so.sp=c.concat([Math.round(t)])}}
       state.solves.push(so);op('v',so.id,strip(so));nv++}
   }
-  state.solves.sort((x,y)=>x.d-y.d);saveLocal();return[ns,nv];
+  state.solves.sort((x,y)=>x.d-y.d);saveLocal();return[ns,nv,0,dup];
 }
 function exportCsTimer(){
   const out={},sd={};state.sessions.forEach((s,i)=>{const n=i+1;out['session'+n]=solvesOf(s.id).map(x=>{const e=[[x.p==2?-1:x.p==1?2000:0,x.t],x.s||'',x.c||'',Math.floor(x.d/1000)];if(x.sp&&x.sp.length>1)e[0]=e[0].concat(x.sp.slice(0,-1).reverse());return e});sd[n]={name:s.name,opt:{scrType:CSTR[s.puzzle]||'333'},rank:n}});
@@ -659,8 +659,9 @@ function importBackup(text){
   let j=null;text=String(text||'').replace(/^\uFEFF/,'');try{j=JSON.parse(text)}catch(e){
     /* exports with a label in front (Cube X starts with "document:") */
     const i=text.indexOf('{'),k=text.lastIndexOf('}');if(i>=0&&k>i)try{j=JSON.parse(text.slice(i,k+1));text=text.slice(i,k+1)}catch(e2){}}
-  const gen=()=>{const[a,b,c]=importGeneric(text);if(c)return `Fixed ${c} solve time${c==1?"":"s"}`+(b?` and imported ${b} new solves`:'');return b?`Imported ${b} solves into ${a} session${a==1?"":"s"}`:"Nothing new: you already have all those solves"};
-  if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return b?`Imported ${b} solves into ${a} session${a==1?'':'s'}`:'Nothing new: you already have all those solves'}
+  const n=x=>x.toLocaleString('en-US'),msg=([a,b,c,d])=>{const p=[];if(b)p.push(`Imported ${n(b)} solve${b==1?'':'s'}`+(a?` into ${a} session${a==1?'':'s'}`:''));if(c)p.push(`fixed ${n(c)} time${c==1?'':'s'}`);if(d)p.push(`${n(d)} already here`);return p.length?(p.join(', ').replace(/^./,x=>x.toUpperCase())):'No solves found'};
+  const gen=()=>msg(importGeneric(text));
+  if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k)))return msg(importCsTimer(text))
   if(!Array.isArray(j.sessions)||!Array.isArray(j.solves))return gen();let a=0,b=0;const hs=new Set(state.sessions.map(x=>x.id)),hv=new Set(state.solves.map(x=>x.id));
   for(const x of j.sessions)if(x&&x.id&&!hs.has(x.id)){putSession({id:String(x.id),name:String(x.name||'Imported').slice(0,40),type:TYPES[x.type]?x.type:'std',puzzle:PZN[x.puzzle]?x.puzzle:'333',phases:+x.phases||4,pn:Array.isArray(x.pn)?x.pn.map(String):[],created:+x.created||Date.now(),...(x.train&&TRN[x.train]?{train:x.train}:{}),...(x.pin?{pin:true}:{})});a++}
   for(const x of j.solves)if(x&&x.id&&!hv.has(x.id)&&isFinite(+x.t)){const so={id:String(x.id),sid:String(x.sid),t:+x.t,p:[0,1,2].includes(+x.p)?+x.p:0,d:+x.d||Date.now(),s:String(x.s||''),pz:PZN[x.pz]?x.pz:'333'};if(x.c)so.c=String(x.c);if(Array.isArray(x.sp))so.sp=x.sp.map(Number);state.solves.push(so);op('v',so.id,strip(so));b++}
@@ -742,9 +743,9 @@ function renderSettings(){
   const ec=$('#expC',el);if(ec)ec.onclick=()=>{const t=JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves});AB?saveFile(`cubetime-backup-${stamp()}.json`,t):copy(t)};
   const es=$('#expS',el);if(es)es.onclick=()=>share(JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves}));
   const et=$('#expT',el);if(et)et.onclick=()=>{const t=exportCsTimer();AB?saveFile(`cstimer-export-${stamp()}.txt`,t):copy(t)};
-  const doImp=t=>{try{toast(bulk(()=>importBackup(t)));render()}catch(e){toast('Couldn’t find any solve times in that file')}};
+  const doImp=t=>{try{toast(bulk(()=>importBackup(t)),5000);render()}catch(e){toast('Couldn’t find any solve times in that file')}};
   const iF=$('#impF',el);if(iF)iF.onclick=()=>pickFile('.json,.txt,.csv,.tsv,.cbx,application/json,text/plain,text/csv,text/*,*/*',t=>doImp(t));
-  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a CubeTime backup, or the text of an export from Cube X, csTimer or another timer.</p><textarea id="impT"></textarea><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{$('#impOk',sh).onclick=()=>{const t=$('#impT',sh).value;closeSheet();doImp(t)}});
+  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a CubeTime backup, or the text of an export from Cube X, csTimer or another timer. Phones often cut off very long copied text, so for big exports use <b>From file</b> instead.</p><textarea id="impT" style="height:42vh;font-size:12px;font-family:ui-monospace,monospace;white-space:pre;overflow:auto" spellcheck="false" autocomplete="off"></textarea><div id="impN" class="mut" style="font-size:13px;margin-top:6px">Nothing pasted yet</div><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{const ta=$('#impT',sh),nn=$('#impN',sh);ta.oninput=()=>{const v=ta.value;const L=v?v.split('\n').length:0;nn.textContent=v?`${L.toLocaleString('en-US')} lines · ${(v.length/1024).toFixed(v.length<10240?1:0)} KB pasted`:'Nothing pasted yet'};$('#impOk',sh).onclick=()=>{const t=ta.value;closeSheet();doImp(t)}});
   const cs=$('#clrS',el);if(cs)cs.onclick=async()=>{const v=solvesOf(ses().id);if(!v.length){toast('Nothing to clear');return}if(await ask(`Delete all ${v.length} solves in “${ses().name}”?`)){delSolves(v.map(x=>x.id));lastId=null;toast('Cleared')}};
 }
 
