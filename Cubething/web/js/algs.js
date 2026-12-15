@@ -14,17 +14,24 @@ const EXTRA=[
 ];
 /* ---------- build the library ---------- */
 const SETS=[];{
-  const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[])],ids3=new Set(g3.map(s=>s.id));
-  const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN,...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
+  const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[]),...(typeof ALG_GEN6!='undefined'?ALG_GEN6:[])],ids3=new Set(g3.map(s=>s.id));
+  const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN.filter(s=>!(typeof ALG_GEN6!='undefined'&&/^[45]bf$|^555bf$|^444bf$/.test(s.ev))),...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
   for(const s of all.concat(EXTRA)){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
     else if(s.from=='OLL')set={...s,cases:Object.entries(OLL).map(([k,a])=>['OLL '+k,a])};
     else if(s.from=='PLL')set={...s,cases:Object.entries(PLL).map(([k,a])=>[k+' perm',a])};
     if(set.cases&&set.cases.length)SETS.push(set)}
 }
+/* big families are shown as one group, and you pick a part (or drill them all) from there */
+const GROUPS=[[/^zbll-/,'ZBLL','The whole last layer in one alg when the edges are oriented, by corner case.'],[/^ollcp-/,'OLLCP','OLL with corner permutation, by edge shape.'],
+  [/^3sc-/,'3-style corners','Every corner letter pair, buffer UFR.'],[/^3se-/,'3-style edges','Every edge letter pair, buffer UF.'],[/^oz[ce]$/,'Orozco','One commutator per target, corners and edges.'],
+  [/^op(-[ec]|swap)$/,'Old Pochmann','Setups and swaps for the Old Pochmann method.'],[/^eg[12]$/,'EG','EG-1 and EG-2: bottom layer swapped.'],[/^tcll[pm]$/,'TCLL','One bottom corner twisted: TCLL+ and TCLL−.']];
+for(const s of SETS){if(s.group)continue;const g=GROUPS.find(([re])=>re.test(s.id));if(g){s.group=g[1];s.gdesc=g[2]}}
 const setsOf=ev=>SETS.filter(s=>s.ev==ev);
+const groupSet=(ev,g)=>{const L=setsOf(ev).filter(s=>s.group==g);if(!L.length)return null;
+  return {...L[0],id:'grp:'+g,name:g,desc:L[0].gdesc||'',cases:L.flatMap(s=>s.cases.map(c=>{const x=[...c];x.sid=s.id;return x}))}};
 const pzOf=s=>({ll:3,pll:3,f2l:3,ll2:2,pbl2:2,eg:2,swap:3,cyc:3}[s.kind])||s.n||(s.ev=='333fm'||s.ev=='333oh'||s.ev=='333'?3:0);
-let prog=LS.get('cl.alg',{});const key=(s,c)=>s.id+'|'+c[0];
+let prog=LS.get('cl.alg',{});const key=(s,c)=>(c.sid||s.id)+'|'+c[0];
 const P=(s,c)=>prog[key(s,c)]||{s:0};
 function setP(s,c,v){prog[key(s,c)]=Object.assign(P(s,c),v);LS.set('cl.alg',prog)}
 
@@ -69,24 +76,37 @@ const saveA=()=>LS.set('cl.algui',A);
 const stats=s=>{let l=0,g=0;for(const c of s.cases){const p=P(s,c).s;if(p==2)l++;else if(p==1)g++}return{l,g,n:s.cases.length}};
 window.renderAlgs=function(){
   const el=$('#v-algs');const set=A.set&&SETS.find(s=>s.id==A.set&&s.ev==A.ev);
-  if(!set){A.set=null;
+  const card=(s,attr,sub)=>{const t=stats(s);return `<button class="alc" ${attr}><div style="flex:1"><b>${esc(s.name)}</b><small>${sub?sub+' · ':''}${t.n} ${s.kind=='text'?'notes':'algs'} · ${esc(s.desc||'')}</small>${s.kind=='text'?'':`<div class="prog" aria-label="${t.l} of ${t.n} learned"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div><small style="margin-top:4px">${t.l} learned · ${t.g} learning</small>`}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`};
+  const listCards=(ev,g)=>{const seen=new Set();return setsOf(ev).filter(s=>g?s.group==g:true).map(s=>{
+    if(!g&&s.group){if(seen.has(s.group))return '';seen.add(s.group);const G=groupSet(ev,s.group);return card(G,`data-grp="${esc(s.group)}"`,setsOf(ev).filter(x=>x.group==s.group).length+' parts')}
+    return card(s,`data-set="${esc(s.id)}"`)}).join('')};
+  const grp=!set&&A.grp?groupSet(A.ev,A.grp):null;
+  if(!set&&grp){
+    el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span><button class="btn sm tint" id="aDrill">${I(IC.timer)}Drill all</button></div>
+      <h1>${esc(grp.name)}</h1><p class="mut" style="margin:-4px 0 10px">${esc(grp.desc)} Pick a part to learn, or drill all ${grp.cases.length} cases.</p>${listCards(A.ev,A.grp)}`;
+    $('#aBack',el).onclick=()=>{A.grp=null;saveA();renderAlgs();el.scrollTop=0};
+    $('#aDrill',el).onclick=()=>drill(grp);
+    $$('[data-set]',el).forEach(b=>b.onclick=()=>{A.set=b.dataset.set;saveA();renderAlgs();el.scrollTop=0});
+    return}
+  if(!set){A.set=null;A.grp=null;
     el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}Timer</button></div><h1>Algorithms</h1>
       <div class="evs" role="tablist">${EVENTS.map(([k,t])=>`<button data-ev="${k}" class="${k==A.ev?'on':''}" role="tab" aria-selected="${k==A.ev}">${t}</button>`).join('')}</div>
-      ${setsOf(A.ev).map(s=>{const t=stats(s);return `<button class="alc" data-set="${esc(s.id)}"><div style="flex:1"><b>${esc(s.name)}</b><small>${t.n} ${s.kind=='text'?'notes':'algs'} · ${esc(s.desc||'')}</small>${s.kind=='text'?'':`<div class="prog" aria-label="${t.l} of ${t.n} learned"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div><small style="margin-top:4px">${t.l} learned · ${t.g} learning</small>`}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`}).join('')}`;
+      ${listCards(A.ev,null)}`;
     $('#aBack',el).onclick=()=>go('timer');
     $$('[data-ev]',el).forEach(b=>b.onclick=()=>{A.ev=b.dataset.ev;saveA();renderAlgs();el.scrollTop=0});
     $$('[data-set]',el).forEach(b=>b.onclick=()=>{A.set=b.dataset.set;saveA();renderAlgs();el.scrollTop=0});
+    $$('[data-grp]',el).forEach(b=>b.onclick=()=>{A.grp=b.dataset.grp;saveA();renderAlgs();el.scrollTop=0});
     const on=$('.evs .on',el);if(on)on.scrollIntoView({inline:'center',block:'nearest'});
     return}
   const t=stats(set),txt=set.kind=='text';
   const shown=set.cases.filter(c=>A.filt=='all'||(A.filt=='learn'?P(set,c).s<2:P(set,c).s==2));
-  el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span>${txt?'':`<button class="btn sm tint" id="aDrill">${I(IC.timer)}Drill</button>`}</div>
+  el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(set.group&&A.grp==set.group?set.group:EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span>${txt?'':`<button class="btn sm tint" id="aDrill">${I(IC.timer)}Drill</button>`}</div>
     <h1>${esc(set.name)}</h1><p class="mut" style="margin:-4px 0 10px">${esc(set.desc||'')}</p>
     ${txt?'':`<div class="row" style="justify-content:space-between"><div class="seg filt">${[['all','All'],['learn','To learn'],['done','Learned']].map(([k,l])=>`<button data-f="${k}" class="${A.filt==k?'on':''}">${l}</button>`).join('')}</div>
     <div class="lgd"><span><i class="st0"></i>New</span><span><i class="st1"></i>Learning</span><span><i class="st2"></i>Learned</span></div></div>
     <div class="prog"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div>`}
     <div class="cases">${shown.map(c=>{const p=P(set,c),i=set.cases.indexOf(c);return `<button class="case" data-c="${i}">${txt?'':`<i class="st${p.s||0}"></i>`}${txt?'':`<div class="dg">${diagram(set,c[1])}</div>`}<span class="nm">${esc(c[0])}</span><span class="${txt?'':'al'}">${esc(c[1])}</span>${p.b?`<small class="mut">Best ${fmt(p.b)}</small>`:''}</button>`}).join('')||'<p class="mut">Nothing here yet.</p>'}</div>`;
-  $('#aBack',el).onclick=()=>{A.set=null;saveA();renderAlgs();el.scrollTop=0};
+  $('#aBack',el).onclick=()=>{A.set=null;if(A.grp!=set.group)A.grp=null;saveA();renderAlgs();el.scrollTop=0};
   $$('[data-f]',el).forEach(b=>b.onclick=()=>{A.filt=b.dataset.f;saveA();renderAlgs()});
   const d=$('#aDrill',el);if(d)d.onclick=()=>drill(set);
   if(!txt)$$('[data-c]',el).forEach(b=>b.onclick=()=>caseSheet(set,set.cases[+b.dataset.c]));

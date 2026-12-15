@@ -32,10 +32,11 @@ function check(kind,alg,n){
   if(kind=='swap'){if(cnt(n,alg+' '+alg)&&check('pll',alg))return 'not a swap';return ''}
   if(kind=='cyc'){if(d.length>(n>3?6:9))return 'not a 3-cycle ('+d.length+' stickers)';if(cnt(n,alg+' '+alg+' '+alg))return 'order is not 3';return ''}
   return 'unknown kind'}
-const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'),require('../web/js/algs-gen5.js'),fs.existsSync(__dirname+'/../web/js/algs-gen4.js')?require('../web/js/algs-gen4.js'):[]);
+const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'),require('../web/js/algs-gen5.js'),require('../web/js/algs-gen6.js'),fs.existsSync(__dirname+'/../web/js/algs-gen4.js')?require('../web/js/algs-gen4.js'):[]);
 let bad=0;
 for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if(set.kind=='cyc4')set.kind='cyc';const cases=set.from?null:set.cases;if(!cases)continue;
-  for(const [nm,alg] of cases){const r=check(set.kind,alg,set.n);if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
+  for(const [nm,alg] of cases){let r=check(set.kind,alg,set.n);if(r=='does nothing'&&/^[45][xt]-/.test(set.id))r='';// same-colour centre cycle: checked by sticker id in gen-bigbld
+    if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
 for(const [k,o] of [['OLL',C.OLL],['PLL',C.PLL]])for(const nm in o){const r=check(k=='PLL'?'pll':'ll',o[nm]);if(r){bad++;console.log(`333 ${k} ${nm}: ${r}`)}}
 console.log(bad?bad+' problems':'all good');
 module.exports={check,diff};
