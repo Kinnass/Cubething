@@ -2,7 +2,7 @@
 {
 const {$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,fmt,ui,saveUI}=window.CL;
 const EVENTS=[['333','3x3'],['222','2x2'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333bf','3BLD'],['333fm','FMC'],['333oh','OH'],
-  ['clock','Clock'],['minx','Megaminx'],['pyram','Pyraminx'],['skewb','Skewb'],['sq1','Square-1'],['444bf','4BLD'],['555bf','5BLD'],['333mbf','Multi-BLD']];
+  ['clock','Clock'],['minx','Megaminx'],['pyram','Pyraminx'],['skewb','Skewb'],['sq1','Square-1'],['fto','FTO'],['444bf','4BLD'],['555bf','5BLD'],['333mbf','Multi-BLD']];
 const EXTRA=[
   {ev:'sq1',id:'sq1-basics',name:'Notation & method',kind:'text',desc:'How Square-1 scrambles and algorithms are written.',cases:[
     ['(x,y)','Turn the top layer x and the bottom layer y twelfths of a turn (30° each). Positive is clockwise looking at that layer.'],
@@ -15,7 +15,7 @@ const EXTRA=[
 ];
 /* ---------- build the library ---------- */
 const SETS=[];{
-  const all=[...ALG_SRC,...ALG_GEN],byId={};all.forEach(s=>byId[s.id]=s);
+  const all=[...ALG_SRC,...ALG_GEN,...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
   for(const s of all.concat(EXTRA)){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
     else if(s.from=='OLL')set={...s,cases:Object.entries(OLL).map(([k,a])=>['OLL '+k,a])};
@@ -32,6 +32,8 @@ function setP(s,c,v){prog[key(s,c)]=Object.assign(P(s,c),v);LS.set('cl.alg',prog
 const invMinx=a=>a.trim().split(/\s+/).reverse().map(m=>m.endsWith("2'")?m.slice(0,-1):m.endsWith('2')?m+"'":m.endsWith("'")?m.slice(0,-1):m+"'").join(' ');
 function setupOf(s,alg){
   if(s.kind=='minx')return invMinx(alg);
+  if(s.kind=='sq1')return SQ1.invert(alg);
+  if(s.kind=='clock')return CLOCK.invert(alg);
   const n=pzOf(s),inv=invert(alg);
   if(n==3&&/[MESxyzrludfb]/.test(inv)){return cleanMoves(toFaceMoves(inv).moves)}
   return inv;
@@ -89,10 +91,13 @@ window.renderAlgs=function(){
   if(!txt)$$('[data-c]',el).forEach(b=>b.onclick=()=>caseSheet(set,set.cases[+b.dataset.c]));
 };
 /* ---------- 3D cube: shared by the case sheet and the drill ---------- */
-const pk=s=>({pyram:'pyram',skewb:'skewb',minx:'minx'})[s.ev]&&['pyr','sk','minx'].includes(s.kind)?s.ev:null;
-const is3dSet=s=>pk(s)?!!window.Puzzle3D:!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
+/* the non-cube puzzles with a 3D model: their kind of set -> the model */
+const PK={pyr:'pyram',sk:'skewb',minx:'minx',fto:'fto',sq1:'sq1',clock:'clock'};
+const pk=s=>PK[s.kind]||null;
+const is3dSet=s=>pk(s)?!!(pk(s)=='sq1'?window.Sq13D:pk(s)=='clock'?window.Clock3D:window.Puzzle3D):!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
 /* the start position: cubes take the plain inverse (so algs with rotations still end solved), the others their own setup */
-const make3d=(host,set,setup,alg)=>pk(set)?Puzzle3D(host,{kind:pk(set),setup,alg}):Cube3D(host,{n:pzOf(set),setup,alg,colors:k=>COL[Z2[k]]});
+const make3d=(host,set,setup,alg)=>{const k=pk(set);if(k=='sq1')return Sq13D(host,{setup,alg});if(k=='clock')return Clock3D(host,{setup,alg});
+  return k?Puzzle3D(host,{kind:k,setup,alg}):Cube3D(host,{n:pzOf(set),setup,alg,colors:c=>COL[Z2[c]]})};
 const C3CTRL=`<div id="c3C" class="c3c"><button class="btn sm tint" id="c3R" aria-label="Back to the start">⟲</button><button class="btn sm tint" id="c3B" aria-label="Step back">◀</button><button class="btn sm pri" id="c3P" aria-label="Play the alg">▶</button><button class="btn sm tint" id="c3F" aria-label="Step forward">▶|</button><span class="mut" id="c3S"></span></div>`;
 const chipsOf=c3=>c3.moves.map(m=>`<span>${esc(m)}</span>`).join(' ');
 /* highlight the next move in the alg chips and update the play button and counter */

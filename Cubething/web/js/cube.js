@@ -21,12 +21,11 @@ function pyram(){var o=[],l='';while(o.length<10){var f=pick('ULRB');if(f==l)con
 function skewb(){var o=[],l='';while(o.length<9){var f=pick('RULB');if(f==l)continue;l=f;o.push(f+pick(['',"'"]))}return o.join(' ')}
 function minx(){var L=[];for(var i=0;i<7;i++){var r=[];for(var j=0;j<5;j++)r.push('R'+pick(['++','--']),'D'+pick(['++','--']));r.push(pick(['U',"U'"]));L.push(r.join(' '))}return L.join('\n')}
 function clock(){var a=v=>Math.abs(v)+(v<0?'-':'+'),r=()=>rnd(12)-5,o=[];for(var p of ['UR','DR','DL','UL','U','R','D','L','ALL'])o.push(p+a(r()));o.push('y2');for(var p2 of ['U','R','D','L','ALL'])o.push(p2+a(r()));return o.concat(['UR','DR','DL','UL'].filter(()=>rnd(2))).join(' ')}
-function sq1(){
-  var T=[1,1,0,1,1,0,1,1,0,1,1,0],B=T.slice(),sh=(a,x)=>a.map((_,i)=>a[((i-x)%12+12)%12]),out=[],g=0;
+function sq1(){/* random legal moves on the simulator in sq1.js: every slash is possible on a real puzzle */
+  var S=typeof SQ1!='undefined'?SQ1:require('./sq1.js'),st=S.solved(),out=[],g=0;
   while(out.length<12&&g++<5000){
-    var x=rnd(12)-5,y=rnd(12)-5;if(!x&&!y&&out.length)continue;
-    var t=sh(T,x),b=sh(B,y);if(!(t[0]&&t[6]&&b[0]&&b[6]))continue;
-    var ht=t.slice(7,12).reverse(),hb=b.slice(7,12).reverse();T=t.slice(0,7).concat(hb);B=b.slice(0,7).concat(ht);out.push('('+x+','+y+')');
+    var x=rnd(12)-5,y=rnd(12)-5;if(!x&&!y)continue;
+    var t=S.turn(st,x,y);if(!S.canSlice(t))continue;st=S.slice(t);out.push('('+x+','+y+')');
   }return out.join(' / ')+' /';
 }
 function scramble(pz,train){

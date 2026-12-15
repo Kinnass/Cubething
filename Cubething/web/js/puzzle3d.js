@@ -1,4 +1,4 @@
-/* A 3D Pyraminx, Skewb or Megaminx on a canvas: drag to turn it around, play an alg move by move.
+/* A 3D Pyraminx, Skewb, Megaminx or FTO on a canvas: drag to turn it around, play an alg move by move.
    Pieces and moves come from the sticker simulators in puzzles.js (PUZ); this file adds the shapes. */
 (function(){
 'use strict';
@@ -20,6 +20,7 @@ function order(pts,n){const c=mul(pts.reduce(add,[0,0,0]),1/pts.length);const u=
 const COLS={
   pyram:{F:'#19b84a',L:'#e8352e',R:'#1f5fe0',D:'#ffd51f'},
   skewb:{U:'#ffffff',D:'#ffd51f',F:'#19b84a',B:'#1f5fe0',R:'#e8352e',L:'#ff8a1f'},
+  fto:{U:'#ffffff',F:'#e8352e',R:'#1f5fe0',L:'#19b84a',B:'#ff8a1f',D:'#ffd51f',BL:'#8e9099',BR:'#8a3fd1'},
   minx:{U:'#ffffff',F:'#19b84a',R:'#e8352e',BR:'#1f5fe0',BL:'#ffd51f',L:'#8a3fd1',D:'#8e9099',DBL:'#9be36a',DBR:'#ff8a1f',DR:'#6cc8f5',DF:'#f4e3a6',DL:'#ff8cc6'}};
 
 /* sticker shapes: for every sticker slot of PUZ.get(kind).st, a polygon on the outside of the puzzle.
@@ -40,6 +41,9 @@ function model(kind){
       for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){const a=cs[i],c=cs[j],key='e'+(vs.indexOf(a)<vs.indexOf(c)?a+c:c+a);
         poly[slot(key,n)]=[B(i,2,j,1),B(i,1,j,2),[1,1,1]].map(pt)}}
     for(const v of vs){axes[v]={ax:V[v],cut:1/3};axes[v.toLowerCase()]={ax:V[v],cut:5/3}}
+  }else if(kind=='fto'){
+    for(let i=0;i<st.length;i++)poly[i]=st[i].poly;
+    for(const f in P.N){const n=P.N[f];faces.push({v:order(P.VX.filter(v=>Math.abs(dot(v,n)-1/Math.sqrt(3))<1e-9),n),n});axes[f]={ax:n,cut:P.cut}}
   }else if(kind=='skewb'){
     const F={U:[0,1,0],D:[0,-1,0],R:[1,0,0],L:[-1,0,0],F:[0,0,1],B:[0,0,-1]};
     for(const f in F){const n=F[f],a=n.findIndex(x=>x!=0),u=[0,0,0],w=[0,0,0];u[(a+1)%3]=1;w[(a+2)%3]=1;
@@ -76,7 +80,7 @@ function Puzzle3D(host,opts){
   const M=model(opts.kind),cols=COLS[opts.kind],P=M.P;
   const cv=document.createElement('canvas');cv.className='c3d';cv.setAttribute('aria-label','3D puzzle, drag to turn it');cv.style.touchAction='none';host.appendChild(cv);
   const ctx=cv.getContext('2d');
-  const V0=opts.kind=='pyram'?[0,18]:opts.kind=='minx'?[-14,48]:[-34,26];
+  const V0=opts.kind=='fto'?[-8,8]:opts.kind=='pyram'?[0,18]:opts.kind=='minx'?[-14,48]:[-34,26];
   let yaw=V0[0],pitch=V0[1],W=0,dpr=1;
   const apply=(c,tk,back)=>{const mv=parse(M,back?invTok(tk):tk);if(!mv)return c;const pm=PUZ.algPerm(opts.kind,back?invTok(tk):tk),r=new Array(c.length);for(let i=0;i<c.length;i++)r[pm[i]]=c[i];return r};
   const home=M.st.map(s=>s.f);

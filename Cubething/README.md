@@ -25,6 +25,6 @@ Download link that always points to the newest build:
 ## Folders
 
 - `web/` – the app itself (HTML, JS, fonts). The same files run as the web version.
-- `tools/` – `make-icons.py` builds all icons from `tools/logo/`, `gen-algs.js` finds algs by computer search, `verify-algs.js` checks every alg in a cube simulator (run with node).
+- `tools/` – `make-icons.py` builds all icons from `tools/logo/`, `gen-algs.js` and `gen-more.js` (FTO, Square-1, Clock; needs `--max-old-space-size=9000`, takes ~25 min) find algs by computer search, `verify-algs.js` checks every alg in a cube simulator (run with node).
 - `app/` – the small Android wrapper that shows `web/` full screen.
 - `.github/workflows/build.yml` – tells GitHub how to build the APK.

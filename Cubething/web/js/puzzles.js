@@ -56,8 +56,25 @@ var PUZ=(function(){
     var M={};names.forEach(function(f){M[f]=permFor(st,N[f],0.95,-2*Math.PI/5)});
     return {st:st,M:M,axes:names,faces:names,N:N};
   }
+  /* ---- FTO (face-turning octahedron): a vertex points at you; U top, R right, F bottom, L left on the front;
+     B, BL, BR, D behind (opposite F, R, L, U). Each face has 9 triangles: 3 corner, 3 edge and 3 centre stickers. ---- */
+  function fto(){
+    var s2=Math.SQRT2,r3=Math.sqrt(3),N={U:[0,s2,1],R:[s2,0,1],F:[0,-s2,1],L:[-s2,0,1]};
+    for(var f in {U:1,R:1,F:1,L:1})N[{U:'D',R:'BL',F:'B',L:'BR'}[f]]=N[f].map(function(x){return -x});
+    for(var g in N)N[g]=N[g].map(function(x){return x/r3});
+    var h=Math.SQRT1_2,VX=[[0,0,1],[0,0,-1],[h,h,0],[-h,h,0],[-h,-h,0],[h,-h,0]],st=[];
+    var add=function(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]},mul=function(a,k){return [a[0]*k,a[1]*k,a[2]*k]};
+    for(var f2 in N){var n=N[f2],C=VX.filter(function(v){return Math.abs(dot(v,n)-1/r3)<1e-9});
+      var pt=function(b){return add(add(mul(C[0],b[0]/3),mul(C[1],b[1]/3)),mul(C[2],b[2]/3))};
+      var B=function(i,a,j,b){var r=[0,0,0];r[i]+=a;r[j]+=b;return r};
+      var tri=function(ps,k){ps=ps.map(pt);st.push({p:mul(add(add(ps[0],ps[1]),ps[2]),1/3),n:n,f:f2,k:k,poly:ps})};
+      for(var i=0;i<3;i++){var j=(i+1)%3,k=(i+2)%3;
+        tri([B(i,3,j,0),B(i,2,j,1),B(i,2,k,1)],'k');tri([B(i,2,j,1),B(i,2,k,1),[1,1,1]],'c');tri([B(i,2,j,1),B(i,1,j,2),[1,1,1]],'e')}}
+    var M={},cut=1/(3*r3);for(var a in N)M[a]=permFor(st,N[a],cut,-2*Math.PI/3);
+    return {st:st,M:M,axes:Object.keys(N),faces:Object.keys(N),N:N,cut:cut,VX:VX};
+  }
   var cache={};
-  function get(k){return cache[k]||(cache[k]=k=='pyram'?pyraminx():k=='skewb'?skewb():megaminx())}
+  function get(k){return cache[k]||(cache[k]=k=='pyram'?pyraminx():k=='skewb'?skewb():k=='fto'?fto():megaminx())}
   /* parse "R U' R2 R2' x" style; returns a sticker permutation */
   function algPerm(k,alg){var P=get(k),r=P.st.map(function(_,i){return i});
     var toks=String(alg).replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean);
