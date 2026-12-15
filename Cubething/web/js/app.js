@@ -775,5 +775,9 @@ window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,she
 (()=>{if(LS.get('cl.fixcx',0))return;const ids=new Set(state.sessions.filter(s=>/^Cube X/.test(s.name)).map(s=>s.id));let n=0;
   state.solves.forEach(x=>{if(ids.has(x.sid)&&x.t>=3600000&&x.t%1000==0){x.t/=1000;n++;op('v',x.id,strip(x))}});LS.set('cl.fixcx',1);if(n){saveLocal();setTimeout(()=>toast(`Fixed ${n} Cube X times`),800)}})();
 applyTheme();curScr=genScr();render();
+/* an export shared to CubeTime from another app ("Share" or "Open with") */
+window.onSharedImport=()=>{let t='';try{t=AB&&AB.takeShared?AB.takeShared():''}catch(e){}if(!t)return;
+  try{toast(bulk(()=>importBackup(t)),6000);lastId=null;render()}catch(e){toast('Couldn’t find any solve times in what was shared',4000)}};
+setTimeout(window.onSharedImport,600);
 setTimeout(initDb,0);
 }

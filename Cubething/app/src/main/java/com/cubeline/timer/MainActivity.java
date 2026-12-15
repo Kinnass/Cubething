@@ -29,7 +29,9 @@ import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -41,6 +43,8 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private ValueCallback<Uri[]> fileCallback;
     private Updater updater;
+    /** Text of a file or text shared to the app, waiting for the web app to import it. */
+    private volatile String sharedText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,10 +100,52 @@ public class MainActivity extends Activity {
         tts = new TextToSpeech(this, status -> { });
 
         updater = new Updater(this);
+        readShared(getIntent());
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else {
             web.loadUrl(START_URL);
             if (updater.auto()) web.postDelayed(() -> updater.check(false), 2500);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (readShared(intent)) web.evaluateJavascript("window.onSharedImport&&window.onSharedImport()", null);
+    }
+
+    /** Reads text shared to the app ("Share" or "Open with"). Files are read whole, so nothing gets cut off. */
+    @SuppressWarnings("deprecation")
+    private boolean readShared(Intent intent) {
+        if (intent == null) return false;
+        String a = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(a) && !Intent.ACTION_VIEW.equals(a)) return false;
+        try {
+            Uri uri = Intent.ACTION_VIEW.equals(a) ? intent.getData() : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            String text = null;
+            if (uri != null) {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in != null) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                    }
+                }
+            }
+            if (text == null) {
+                CharSequence t = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                if (t != null) text = t.toString();
+            }
+            intent.setAction(null);
+            if (text == null || text.trim().isEmpty()) return false;
+            sharedText = text;
+            return true;
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not read that: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
@@ -137,6 +183,10 @@ public class MainActivity extends Activity {
 
     /** Small set of phone features the web app can use (window.AndroidBridge). */
     private class Bridge {
+        /** Returns text shared to the app (once), or an empty string. */
+        @JavascriptInterface
+        public String takeShared() { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+
         @JavascriptInterface
         public void checkUpdate() { runOnUiThread(() -> updater.check(true)); }
 
