@@ -2,7 +2,7 @@
 {
 const {$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,fmt,ui,saveUI}=window.CL;
 const EVENTS=[['333','3x3'],['222','2x2'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333bf','3BLD'],['333fm','FMC'],['333oh','OH'],
-  ['clock','Clock'],['minx','Megaminx'],['pyram','Pyraminx'],['skewb','Skewb'],['sq1','Square-1'],['fto','FTO'],['444bf','4BLD'],['555bf','5BLD'],['333mbf','Multi-BLD']];
+  ['clock','Clock'],['minx','Megaminx'],['pyram','Pyraminx'],['skewb','Skewb'],['sq1','Square-1'],['fto','FTO'],['444bf','4BLD'],['555bf','5BLD']];
 const EXTRA=[
   {ev:'sq1',id:'sq1-basics',name:'Notation & method',kind:'text',desc:'How Square-1 scrambles and algorithms are written.',cases:[
     ['(x,y)','Turn the top layer x and the bottom layer y twelfths of a turn (30° each). Positive is clockwise looking at that layer.'],
@@ -10,12 +10,11 @@ const EXTRA=[
     ['Orientation','Step 2: put all top-colour pieces on top: corners first, then edges.'],['Permutation','Step 3: permute corners, then edges. Fix parity if two pieces stay swapped.']]},
   {ev:'clock',id:'clock-basics',name:'Notation',kind:'text',desc:'How clock scrambles are written (WCA).',cases:[
     ['UR3+','With the UR pin up, turn the UR dial 3 hours clockwise.'],['ALL2-','All pins up, turn a dial 2 hours counter-clockwise: every front clock moves.'],
-    ['y2','Turn the clock over, left to right, and keep going on the back.'],['Pins at the end','UR DL… after the last move: those pins are left up.']]},
-  {ev:'333mbf',from:'opswap'},{ev:'333mbf',from:'op-e'},{ev:'333mbf',from:'op-c'}
+    ['y2','Turn the clock over, left to right, and keep going on the back.'],['Pins at the end','UR DL… after the last move: those pins are left up.']]}
 ];
 /* ---------- build the library ---------- */
 const SETS=[];{
-  const g3=typeof ALG_GEN3!='undefined'?ALG_GEN3:[],ids3=new Set(g3.map(s=>s.id));
+  const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[])],ids3=new Set(g3.map(s=>s.id));
   const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN,...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
   for(const s of all.concat(EXTRA)){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
@@ -57,7 +56,8 @@ function f2lSVG(setup){// U face on top, F and R faces below it
   return `<svg viewBox="-1 -1 64 64" role="img" aria-label="F2L case">${r}</svg>`;
 }
 function diagram(s,alg){
-  try{const n=pzOf(s);if(!n||s.kind=='text')return '';const su=setupOf(s,alg);
+  try{if(pk(s)&&window.pzPreview)return pzPreview(pk(s),setupOf(s,alg),{top:pk(s)=='minx'});/* non-cube puzzles: the flat preview of preview.js */
+    const n=pzOf(s);if(!n||s.kind=='text')return '';const su=setupOf(s,alg);
     if(s.kind=='f2l')return f2lSVG(su);
     if(n<=3&&['ll','pll','ll2','pbl2'].includes(s.kind))return topSVG(n,su,s.kind=='ll'&&n==3&&!s.color&&s.id!='coll');
     if(n>=4||s.kind=='swap'||s.kind=='cyc'||s.kind=='eg')return netSVG(n,su);

@@ -38,11 +38,11 @@ const NETS={
   skewb:{trees:[{root:'F',up:[0,1,0],kids:[['U','F'],['L','F'],['R','F'],['D','F'],['B','R']]}]},
   minx:{trees:[{root:'U',up:[0,0,-1],kids:[['F','U'],['R','U'],['BR','U'],['BL','U'],['L','U']]},
                {root:'D',up:[0,0,1],kids:[['DBL','D'],['DBR','D'],['DR','D'],['DF','D'],['DL','D']],gap:.35}]}};
-function netSVG3(kind,scr){
+function netSVG3(kind,scr,top){
   const M=P3D.model(kind),cols=P3D.COLS[kind],st=M.P.st,col=colours(kind,scr);
   const FN={},FD={};st.forEach((s,i)=>{if(!FN[s.f]){FN[s.f]=s.n;FD[s.f]=dot(M.poly[i][0],s.n)}});
   const items=[];let xoff=0;
-  for(const T of NETS[kind].trees){const n0=FN[T.root],up=nrm(sub(T.up,mul(n0,dot(T.up,n0)))),rt=nrm(cross(up,n0));
+  for(const T of top?NETS[kind].trees.slice(0,1):NETS[kind].trees){const n0=FN[T.root],up=nrm(sub(T.up,mul(n0,dot(T.up,n0)))),rt=nrm(cross(up,n0));
     const tf={[T.root]:p=>p};
     for(const [f,g] of T.kids){const nf=FN[f],ng=FN[g],c=dot(nf,ng),dir=nrm(cross(nf,ng)),df=FD[f],dg=FD[g];
       const pt=add(mul(nf,(df-dg*c)/(1-c*c)),mul(ng,(dg-df*c)/(1-c*c)));let th=Math.acos(Math.max(-1,Math.min(1,c)));
@@ -102,8 +102,8 @@ function clockSVG(scr){let s=CLOCK.apply(CLOCK.solved(),scr);
   return svg(out,.1,'Clock scramble preview')}
 
 const cache=new Map();
-function pzPreview(pz,scr){if(!scr)return '';const k=pz+'|'+scr;if(cache.has(k))return cache.get(k);let r='';
-  try{r=pz=='pyram'||pz=='skewb'||pz=='minx'?netSVG3(pz,scr):pz=='sq1'?sq1SVG(scr):pz=='clock'?clockSVG(scr):pz=='fto'?ftoSVG(scr):''}catch(e){r=''}
+function pzPreview(pz,scr,o){if(scr==null)return '';const top=!!(o&&o.top),k=pz+'|'+scr+(top?'|t':'');if(cache.has(k))return cache.get(k);let r='';
+  try{r=pz=='pyram'||pz=='skewb'||pz=='minx'?netSVG3(pz,scr,top):pz=='sq1'?sq1SVG(scr):pz=='clock'?clockSVG(scr):pz=='fto'?ftoSVG(scr):''}catch(e){r=''}
   if(cache.size>40)cache.clear();cache.set(k,r);return r}
 window.pzPreview=pzPreview;
 })();

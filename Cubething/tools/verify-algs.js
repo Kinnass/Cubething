@@ -1,3 +1,4 @@
+const fs=require('fs');
 // Checks every hand-written alg with the cube simulators. Run: node tools/verify-algs.js
 const C=require('../web/js/cube.js'),P=require('../web/js/puzzles.js'),SRC=require('../web/js/algs-src.js');
 const {netGrid,cubeState,solvedCube,applyMoves}=C;
@@ -31,7 +32,7 @@ function check(kind,alg,n){
   if(kind=='swap'){if(cnt(n,alg+' '+alg)&&check('pll',alg))return 'not a swap';return ''}
   if(kind=='cyc'){if(d.length>(n>3?6:9))return 'not a 3-cycle ('+d.length+' stickers)';if(cnt(n,alg+' '+alg+' '+alg))return 'order is not 3';return ''}
   return 'unknown kind'}
-const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'));
+const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'),require('../web/js/algs-gen5.js'),fs.existsSync(__dirname+'/../web/js/algs-gen4.js')?require('../web/js/algs-gen4.js'):[]);
 let bad=0;
 for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if(set.kind=='cyc4')set.kind='cyc';const cases=set.from?null:set.cases;if(!cases)continue;
   for(const [nm,alg] of cases){const r=check(set.kind,alg,set.n);if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
