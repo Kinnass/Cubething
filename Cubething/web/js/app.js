@@ -220,6 +220,8 @@ function pzIcon(pz){
 }
 const pzGrid=cur=>`<div class="pzg">${PZ.map(([k,n])=>`<button data-pz="${k}" class="${k==cur?'on':''}">${pzIcon(k)}${n}</button>`).join('')}</div>`;
 const TYPES={std:'Standard',multi:'Multiphase',comp:'Comp sim',play:'Playground'};
+/* scramble picture: a net for cubes, pzPreview (preview.js) for the other events */
+const pv=(pz,sc)=>!sc?'':CN[pz]?netSVG(CN[pz],sc):(window.pzPreview?pzPreview(pz,sc):'');
 const sesLabel=x=>(TYPES[x.type]||'Standard')+' · '+(PZN[x.puzzle]||x.puzzle)+(x.train&&CN[x.puzzle]==3?' · '+TRN[x.train]:'');
 
 /* ---------- theme & background ---------- */
@@ -259,7 +261,7 @@ $('#newScr').onclick=newScr;
 $('#prevScr').onclick=()=>{if(prevScrs.length){curScr=prevScrs.pop();renderTimer()}else toast('No earlier scramble')};
 $('#copyScr').onclick=()=>curScr&&copy(curScr);
 $('#editScr').onclick=()=>openSheet('Own scramble',`<p class="mut" style="margin-top:0">Type or paste a scramble for the next solve.</p><textarea id="ownS">${esc(curScr)}</textarea><button id="ownOk" class="btn pri" style="margin-top:10px;width:100%">Use scramble</button>`,sh=>{$('#ownOk',sh).onclick=()=>{curScr=$('#ownS',sh).value.trim().replace(/[ \t]+/g,' ');closeSheet()}});
-$('#draw').onclick=()=>{if(!curScr)return;const n=CN[ses().puzzle];openSheet('Scramble',`<div class="scrl" style="white-space:${ses().puzzle=='minx'?'pre-line':'normal'}">${esc(curScr)}</div>${n?`<div style="margin:14px auto 0;max-width:340px">${netSVG(n,curScr)}</div>`:''}${n==3?`<button id="xs" class="btn" style="width:100%;margin-top:14px">${I(IC.cross)}Solve the cross</button>`:''}`,sh=>{const b=$('#xs',sh);if(b)b.onclick=()=>crossTool(curScr)})};
+$('#draw').onclick=()=>{if(!curScr)return;const n=CN[ses().puzzle],pvw=pv(ses().puzzle,curScr);openSheet('Scramble',`<div class="scrl" style="white-space:${ses().puzzle=='minx'?'pre-line':'normal'}">${esc(curScr)}</div>${pvw?`<div style="margin:14px auto 0;max-width:340px">${pvw}</div>`:''}${n==3?`<button id="xs" class="btn" style="width:100%;margin-top:14px">${I(IC.cross)}Solve the cross</button>`:''}`,sh=>{const b=$('#xs',sh);if(b)b.onclick=()=>crossTool(curScr)})};
 $('#mini').onclick=()=>go('stats');
 $('#sesBtn').onclick=()=>go('sessions');
 $('#pzBtn').onclick=puzzleSheet;
@@ -379,7 +381,7 @@ function renderTimer(){
     }else af.innerHTML='';
   }
   const showD=S.draw,showS=S.showStats;$('#draw').hidden=!showD;$('#mini').hidden=!showS;$('#botRow').classList.toggle('one',!(showD&&showS));$('#botRow').hidden=!showD&&!showS;
-  if(showD)$('#draw').innerHTML=n&&curScr&&!timerOnly?netSVG(n,curScr):`<div class="mut" style="display:grid;place-items:center;gap:6px;font-size:13px"><div style="width:38px;color:var(--ink)">${pzIcon(s.puzzle)}</div>${timerOnly?'Timer only':'No preview'}</div>`;
+  if(showD)$('#draw').innerHTML=curScr&&!timerOnly&&pv(s.puzzle,curScr)?pv(s.puzzle,curScr):`<div class="mut" style="display:grid;place-items:center;gap:6px;font-size:13px"><div style="width:38px;color:var(--ink)">${pzIcon(s.puzzle)}</div>${timerOnly?'Timer only':'No preview'}</div>`;
   if(showS){const vals=v.map(val),A=parseAvgs(S.cardAvgs).slice(0,3);
     $('#mini').innerHTML=A.map(a=>[a.k.toUpperCase(),curA(vals,a)]).concat([['MEAN',sessMean(vals)]]).map(([k,x])=>`<div class="st"><span class="cap">${k}</span><b>${fmt(x)}</b></div>`).join('')}
   requestAnimationFrame(centerTime);
@@ -405,7 +407,7 @@ function detail(id){
     <div class="row"><div class="big" id="dT" style="font-size:42px">${esc(lab(s))}</div><span class="sp"></span><span class="chip">${esc(PZN[s.pz]||s.pz)}</span><div style="width:26px">${pzIcon(s.pz)}</div></div>
     <div class="mut" style="font-family:var(--mono);font-size:13px">${esc(new Date(s.d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}${s.p==1?' · raw '+fmt(s.t):''}</div>
     <div class="scrl" style="margin-top:12px;white-space:${s.pz=='minx'?'pre-line':'normal'}">${esc(s.s||'No scramble')}</div>
-    ${n&&s.s?`<div style="margin:12px auto 0;max-width:300px">${netSVG(n,s.s)}</div>`:''}
+    ${s.s&&pv(s.pz,s.s)?`<div style="margin:12px auto 0;max-width:300px">${pv(s.pz,s.s)}</div>`:''}
     <div class="row" style="justify-content:center;margin-top:12px" id="dPen">${['OK','+2','DNF'].map((t,i)=>`<button data-p="${i}" class="btn sm ${s.p==i?'pri':''}">${t}</button>`).join('')}</div>
     ${sp?`<div class="sh-s">SPLITS</div><div class="bars">${sp.map((x,i)=>`<div class="bar"><span>${esc(pn[i]||'Phase '+(i+1))}</span><div><i style="width:${(x/s.t*100).toFixed(1)}%"></i></div><em>${fmt(x)}</em></div>`).join('')}</div>`:''}
     <div class="row" style="margin-top:14px"><button id="dCopy" class="btn sm tint">${I(IC.copy)}Copy Solve</button><button id="dShare" class="btn sm tint">${I(IC.share)}Share Solve</button><span class="sp"></span><button id="dDel" class="btn sm dan tint" aria-label="Delete">${I(IC.trash)}</button></div>
@@ -575,7 +577,7 @@ function tools(){
       if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='xc')xcrossTool(curScr&&CN[ses().puzzle]==3?curScr:'');if(k=='mt')metronome()})});
 }
 const toolBack=()=>tools();
-function scrOnly(pz){const sc=scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${n?`<div style="margin:14px auto 0;max-width:340px">${netSVG(n,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
+function scrOnly(pz){const sc=scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${pv(pz,sc)?`<div style="margin:14px auto 0;max-width:340px">${pv(pz,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
 function scrGen(){let L=[];const opts=PZ.map(([k,t])=>`<option value="${k}" ${k==ses().puzzle?'selected':''}>${t}</option>`).join('')+TRAIN.map(([k,t])=>`<option value="t:${k}">3x3 ${t}</option>`).join('');
   openSheet('Scramble Generator',`<div class="row"><select id="sgP" style="flex:1 1 160px">${opts}</select><input id="sgN" type="number" min="1" max="100" value="5" style="width:84px" aria-label="How many"><button id="sgG" class="btn pri">Generate</button></div><div id="sgOut" style="margin-top:12px"></div>`,sh=>{$('#sgG',sh).onclick=()=>{const p=$('#sgP',sh).value,n=Math.max(1,Math.min(100,+$('#sgN',sh).value||5));L=Array.from({length:n},()=>p.startsWith('t:')?trainScramble(p.slice(2)):scramble(p));$('#sgOut',sh).innerHTML=`<div class="scrl"><ol>${L.map(x=>`<li style="white-space:${p=='minx'?'pre-line':'normal'}">${esc(x)}</li>`).join('')}</ol></div><div class="row" style="margin-top:10px"><button id="sgC" class="btn tint">${I(IC.copy)}Copy all</button>${AB?`<button id="sgS" class="btn tint">${I(IC.share)}Share</button>`:''}</div>`;const t=L.map((x,i)=>`${i+1}. ${x}`).join('\n');$('#sgC',sh).onclick=()=>copy(t);const ss=$('#sgS',sh);if(ss)ss.onclick=()=>share(t)}},{back:toolBack})}
 function calc(){openSheet('Calculator',`<p class="mut" style="margin-top:0">Times separated by spaces, commas or new lines. DNF for a DNF, add + for a +2 (11.42+).</p><textarea id="caI" placeholder="12.74 11.97 11.80 13.79 11.11"></textarea><div id="caO" class="sg"></div>`,sh=>{const run=()=>{const v=$('#caI',sh).value.split(/[\s,]+/).filter(Boolean).map(t=>{const r=/^dnf$/i.test(t)?{t:0,p:2}:parseTime(/^\d+$/.test(t)?t+'.0':t);return r?(r.p==2?Infinity:r.t+(r.p?2000:0)):null}).filter(x=>x!=null);const ok=v.filter(isFinite);$('#caO',sh).innerHTML=[['COUNT',String(v.length)],['AVERAGE',fmt(avgOf(v))],['MEAN',fmt(meanOf(v))],['BEST',fmt(ok.length?Math.min(...ok):NaN)],['WORST',fmt(v.length?Math.max(...v):NaN)]].map(([k,x])=>`<div class="card"><span class="cap">${k}</span><div class="big" style="font-size:24px">${x}</div></div>`).join('')};$('#caI',sh).oninput=run;run()},{back:toolBack})}
@@ -699,7 +701,7 @@ function renderSettings(){
     ${range('tsize','Timer size',.6,1.6,.05)}${range('ssize','Scramble size',.7,1.8,.05)}
     ${seg('scrFont','Scramble font',[['mono','Monospace'],['sans','Regular']])}
     ${tog('hideUI','Hide everything while timing','Only the time is visible during a solve.')}
-    ${tog('draw','Show cube map','Scramble preview in the bottom left.')}
+    ${tog('draw','Show scramble preview','Picture of the scrambled puzzle in the bottom left.')}
     ${tog('showStats','Show stats panel','Averages in the bottom right.')}
     ${tog('showAfter','Show OK / +2 / DNF','Buttons under the time after each solve.')}
     <div class="it"><div class="lb">Stats panel averages<small>Up to 3, e.g. ao5 ao12 ao100 or mo3 ao5 ao50.</small></div><input data-tx="cardAvgs" value="${esc(S.cardAvgs)}" style="flex:1 1 180px"></div></div>`;

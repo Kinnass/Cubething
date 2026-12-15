@@ -138,6 +138,6 @@ function Puzzle3D(host,opts){
     solved:isSolved,
     destroy(){alive=false;cv.remove()}};
 }
-window.Puzzle3D=Puzzle3D;
+window.Puzzle3D=Puzzle3D;window.P3D={model,COLS};
 if(typeof module!='undefined')module.exports={model,section};
 })();
