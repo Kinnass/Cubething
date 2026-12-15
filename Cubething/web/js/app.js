@@ -770,6 +770,9 @@ window.onAndroidBack=function(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&T.st!='running'&&T.st!='idle'){cancelInsp()}});
 
 window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,sheetOpen,ui,saveUI,render};
+/* one-off repair: an early Cube X CSV import read millisecond times as seconds (19175 ms became 5h 19m) */
+(()=>{if(LS.get('cl.fixcx',0))return;const ids=new Set(state.sessions.filter(s=>/^Cube X/.test(s.name)).map(s=>s.id));let n=0;
+  state.solves.forEach(x=>{if(ids.has(x.sid)&&x.t>=3600000&&x.t%1000==0){x.t/=1000;n++;op('v',x.id,strip(x))}});LS.set('cl.fixcx',1);if(n){saveLocal();setTimeout(()=>toast(`Fixed ${n} Cube X times`),800)}})();
 applyTheme();curScr=genScr();render();
 setTimeout(initDb,0);
 }
