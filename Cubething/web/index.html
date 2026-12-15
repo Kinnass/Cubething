@@ -234,7 +234,7 @@ body.bgL #toast{background:#fff;color:#000}body.bgD #toast{background:#111;color
 #after .btn{animation:pop .25s ease-out}
 @keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 #v-settings.nav>*{animation:vin .26s ease-out}
-#tz>#time,#tz>#sub,#tz>#typeBox{transform:translateY(var(--ty,0px));transition:transform .25s}
+#tz>#time,#tz>#sub,#tz>#typeBox,#tz>#fmBox{transform:translateY(var(--ty,0px));transition:transform .25s}
 body.focus:not(.nohide) #tz>#time,body.focus:not(.nohide) #tz>#sub{transform:none}
 .topbar{display:flex;align-items:stretch;gap:8px}
 .topbar .tbar{min-width:0;align-self:stretch}
@@ -266,6 +266,44 @@ body.focus .topbar #algBtn{visibility:hidden;opacity:0}
 .reveal{font-family:var(--mono);font-size:16px;background:var(--bg2);border-radius:12px;padding:10px 12px;width:100%;overflow-wrap:anywhere}
 .filt{display:flex;gap:6px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* megaminx scrambles: one line per row, small enough to fit without scrolling */
+.scr.minx{white-space:pre;word-spacing:0;overflow-wrap:normal;overflow-x:hidden;font-size:min(calc(16px * var(--ss)),calc((100vw - 28px) / 27.5));line-height:1.45}
+.scrl.minx{white-space:pre;overflow-wrap:normal;font-size:min(14px,calc((100vw - 64px) / 26.5))}
+/* FMC start screen */
+#fmBox{width:min(100%,420px);display:flex;flex-direction:column;align-items:stretch;gap:14px;transform:translateY(var(--ty,0px))}
+.fmS{display:flex;justify-content:center;gap:34px;text-align:center}
+.fmS div{display:flex;flex-direction:column;gap:4px}.fmS b{font-family:var(--mono);font-size:22px}.fmS span{color:var(--mut);font-size:14px}
+.fmSeg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.fmSeg button{flex:1;min-height:44px;font-weight:600;font-size:15px}.fmSeg button.on{background:var(--acg);color:#fff}
+.fmGo{border-radius:999px;min-height:50px;font-size:17px}
+.fmOwn{color:var(--ac);font-weight:600;font-size:15px;min-height:40px}
+.fmLast{text-align:center;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* FMC solve page */
+#fmc{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);display:none;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+#fmc.on{display:flex}body.fmon #tabs{visibility:hidden}
+.fmH{display:flex;align-items:center;gap:2px}.fmH .ibtn{color:var(--ink)}.fmH .ibtn:disabled{opacity:.35}
+#fmT{font-family:var(--mono);font-size:30px;margin-left:6px}#fmT.warn{color:var(--red)}
+.fmScr{display:flex;gap:10px;align-items:flex-start;padding:6px 4px 10px;border-bottom:1px solid var(--line)}
+.fmScr .tx{flex:1;font-family:var(--mono);font-size:14px;line-height:1.6;word-spacing:2px;user-select:text;-webkit-user-select:text}
+.fmScr .pv{width:92px;flex:none}.fmScr .pv svg{width:100%;height:auto}
+.fmLs{flex:1;overflow-y:auto;padding:8px 0;display:flex;flex-direction:column;gap:6px}
+.fmL{display:flex;align-items:flex-start;gap:8px;background:var(--card);border-radius:12px;padding:10px 12px;border-left:3px solid transparent}
+.fmL.on{border-left-color:var(--ac)}
+.fmL .mv{flex:1;font-family:var(--mono);font-size:17px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;min-height:26px}
+.fmL .mv em{font-style:normal;color:var(--ac);margin:0 -6px}
+.fmL .car{display:inline-block;width:2px;height:20px;background:var(--ac);margin:0 -5px;animation:fmBl 1s steps(1) infinite}
+@keyframes fmBl{50%{opacity:0}}
+.fmL .cm{font-family:var(--mono);font-size:14px;color:var(--mut);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;min-height:26px}.fmL .cm b{font-weight:500;color:var(--ink)}
+.fmF{display:flex;align-items:center;gap:12px;padding:10px 6px;border-top:1px solid var(--line)}
+.fmF span{flex:1;font-size:16px}.fmF span.ok{color:var(--grn);font-weight:700}.fmF b{font-size:18px}
+.fmF .btn{border-radius:999px;min-width:104px}
+.fmK{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.fmK button{min-height:48px;border-radius:12px;background:var(--card);font-family:var(--mono);font-size:19px;font-weight:600;display:grid;place-items:center}
+.fmK button svg{width:24px;height:24px}
+.fmK button.mod{color:var(--mut)}
+.fmK button.on{background:var(--acg);color:#fff}
+.fmK .w2{grid-column:span 2;font-family:var(--sans);font-size:16px;background:var(--card2)}
+.fmK .w3{grid-column:span 3}
 </style>
 </head>
 <body>
@@ -292,6 +330,7 @@ body.focus .topbar #algBtn{visibility:hidden;opacity:0}
       <div id="sub"></div>
       <div id="typeBox" hidden><input id="typeIn" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Type a time"><button id="typeOk" class="btn pri">Add</button></div>
       <button id="cancelInsp" class="btn" hidden>Cancel inspection</button>
+      <div id="fmBox" hidden></div>
     </div>
     <div id="after" class="after"></div>
     <div class="bot" id="botRow">
@@ -326,6 +365,7 @@ body.focus .topbar #algBtn{visibility:hidden;opacity:0}
 <script src="js/clock.js"></script>
 <script src="js/clock3d.js"></script>
 <script src="js/preview.js"></script>
+<script src="js/fmc.js"></script>
 <script src="js/algs-src.js"></script>
 <script src="js/algs-gen.js"></script>
 <script src="js/algs-gen2.js"></script>

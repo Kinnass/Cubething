@@ -1,7 +1,7 @@
 /* CubeTime — cube engine: scrambles, simulation, net drawing, cross solver, training algs */
 var rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
 
-var PZ=[['222','2x2'],['333','3x3'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333oh','3x3 OH'],['333bf','3x3 BLD'],['444bf','4x4 BLD'],['555bf','5x5 BLD'],['333fm','3x3 FMC'],['pyram','Pyraminx'],['skewb','Skewb'],['minx','Megaminx'],['clock','Clock'],['sq1','Square-1']];
+var PZ=[['222','2x2'],['333','3x3'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333oh','3x3 OH'],['333bf','3x3 BLD'],['444bf','4x4 BLD'],['555bf','5x5 BLD'],['333fm','3x3 FMC'],['pyram','Pyraminx'],['skewb','Skewb'],['minx','Megaminx'],['clock','Clock'],['sq1','Square-1'],['fto','FTO']];
 var PZN=Object.fromEntries(PZ);
 var CN={'222':2,'333':3,'444':4,'555':5,'666':6,'777':7,'333oh':3,'333bf':3,'444bf':4,'555bf':5,'333fm':3};
 /* training scramble types (3x3) */
@@ -21,6 +21,8 @@ function pyram(){var o=[],l='';while(o.length<10){var f=pick('ULRB');if(f==l)con
 function skewb(){var o=[],l='';while(o.length<9){var f=pick('RULB');if(f==l)continue;l=f;o.push(f+pick(['',"'"]))}return o.join(' ')}
 function minx(){var L=[];for(var i=0;i<7;i++){var r=[];for(var j=0;j<5;j++)r.push('R'+pick(['++','--']),'D'+pick(['++','--']));r.push(pick(['U',"U'"]));L.push(r.join(' '))}return L.join('\n')}
 function clock(){var a=v=>Math.abs(v)+(v<0?'-':'+'),r=()=>rnd(12)-5,o=[];for(var p of ['UR','DR','DL','UL','U','R','D','L','ALL'])o.push(p+a(r()));o.push('y2');for(var p2 of ['U','R','D','L','ALL'])o.push(p2+a(r()));return o.concat(['UR','DR','DL','UL'].filter(()=>rnd(2))).join(' ')}
+/* FTO: random face turns; opposite faces commute, so no X Y X with X, Y opposite */
+function fto(){var F=['U','D','R','BL','F','B','L','BR'],o=[],ax=-1,used=[];while(o.length<30){var i=rnd(8),a=i>>1;if(a==ax){if(used.indexOf(i)>=0)continue}else{ax=a;used=[]}used.push(i);o.push(F[i]+pick(['',"'"]))}return o.join(' ')}
 function sq1(){/* random legal moves on the simulator in sq1.js: every slash is possible on a real puzzle */
   var S=typeof SQ1!='undefined'?SQ1:require('./sq1.js'),st=S.solved(),out=[],g=0;
   while(out.length<12&&g++<5000){
@@ -35,7 +37,7 @@ function scramble(pz,train){
     case '444':return nxn(4,40);case '555':return nxn(5,60);case '666':return nxn(6,80);case '777':return nxn(7,100);
     case '333bf':return (nxn(3,20)+' '+rotSuffix()).trim();case '444bf':return (nxn(4,40)+' '+rotSuffix()).trim();case '555bf':return (nxn(5,60)+' '+rotSuffix()).trim();
     case '333fm':return "R' U' F "+nxn(3,20)+" R' U' F";
-    case 'pyram':return pyram();case 'skewb':return skewb();case 'minx':return minx();case 'clock':return clock();case 'sq1':return sq1();
+    case 'pyram':return pyram();case 'skewb':return skewb();case 'minx':return minx();case 'clock':return clock();case 'sq1':return sq1();case 'fto':return fto();
   }return nxn(3,20);
 }
 

@@ -80,6 +80,14 @@ function sq1SVG(scr){const s=SQ1.apply(SQ1.solved(),scr);if(!s)return '';
   const y=K+.35,h=.42;poly([[-K,y],[-K*.27,y],[-K*.27,y+h],[-K,y+h]],SQC.F);poly([[-K*.27,y],[K,y],[K,y+h],[-K*.27,y+h]],s.m?SQC.B:SQC.F);
   return svg(items,.12,'Square-1 scramble preview')}
 
+/* ---------- FTO: the front four faces round the vertex that points at you, and the back four seen from behind ---------- */
+function ftoSVG(scr){const P=PUZ.get('fto'),cols=P3D.COLS.fto,col=colours('fto',scr),items=[];
+  const fc={};P.st.forEach(s=>{const c=fc[s.f]||(fc[s.f]=[0,0,0,0]);s.poly.forEach(q=>{c[0]+=q[0];c[1]+=q[1];c[2]+=q[2];c[3]++})});
+  P.st.forEach((s,i)=>{const back=s.n[2]<0,c=fc[s.f],cc=[c[0]/c[3],c[1]/c[3],c[2]/c[3]];
+    const p=shrink(s.poly.map(q=>{const r=add(cc,mul(sub(q,cc),.93));return [(back?-r[0]:r[0])+(back?1.75:0),-r[1]]}),.88);
+    items.push({p,svg:`<polygon points="${pts(p)}" fill="${cols[col[i]]}" stroke="#0d0f12" stroke-width=".025" stroke-linejoin="round"/>`})});
+  return svg(items,.06,'FTO scramble preview')}
+
 /* ---------- Clock: both sides, dials and pins ---------- */
 function clockSVG(scr){let s=CLOCK.apply(CLOCK.solved(),scr);
   const flips=CLOCK.tokens(scr).filter(t=>t=='y2').length;
@@ -95,7 +103,7 @@ function clockSVG(scr){let s=CLOCK.apply(CLOCK.solved(),scr);
 
 const cache=new Map();
 function pzPreview(pz,scr){if(!scr)return '';const k=pz+'|'+scr;if(cache.has(k))return cache.get(k);let r='';
-  try{r=pz=='pyram'||pz=='skewb'||pz=='minx'?netSVG3(pz,scr):pz=='sq1'?sq1SVG(scr):pz=='clock'?clockSVG(scr):''}catch(e){r=''}
+  try{r=pz=='pyram'||pz=='skewb'||pz=='minx'?netSVG3(pz,scr):pz=='sq1'?sq1SVG(scr):pz=='clock'?clockSVG(scr):pz=='fto'?ftoSVG(scr):''}catch(e){r=''}
   if(cache.size>40)cache.clear();cache.set(k,r);return r}
 window.pzPreview=pzPreview;
 })();

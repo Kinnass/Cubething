@@ -175,8 +175,12 @@ function rolling(v,a){const o=new Array(v.length).fill(NaN);
   if(a.n>200&&v.length>3000){for(let i=a.n-1;i<v.length;i+=Math.max(1,Math.floor(v.length/400)))o[i]=avgOf(v.slice(i-a.n+1,i+1));o[v.length-1]=avgOf(v.slice(-a.n));return o}
   for(let i=a.n-1;i<v.length;i++)o[i]=avgOf(v.slice(i-a.n+1,i+1));return o}
 function bestOf(arr){let b=NaN,bi=-1;arr.forEach((x,i)=>{if(!isNaN(x)&&(isNaN(b)||x<b)){b=x;bi=i}});return[b,bi]}
-function fmt(ms,p){if(ms===Infinity)return 'DNF';if(ms==null||isNaN(ms))return '–';p=p??S.prec;const f=10**p,u=Math.floor(ms/(1000/f)+1e-6),sec=u/f;if(sec>=60){const m=Math.floor(sec/60);return m+':'+(sec-m*60).toFixed(p).padStart(p+3,'0')}return sec.toFixed(p)}
-const lab=s=>s.p==2?'DNF':fmt(val(s))+(s.p==1?'+':'');
+/* FMC sessions count moves, not time: a value of 28000 is 28 moves, a mean can be 28.33 */
+let FMV=false;
+const fmSes=s=>!!s&&s.puzzle=='333fm'&&!timerOnly;
+const setFMV=s=>{FMV=fmSes(s)&&solvesOf(s.id).every(x=>x.fm!==undefined)};
+function fmt(ms,p){if(ms===Infinity)return 'DNF';if(ms==null||isNaN(ms))return '–';if(FMV){const m=ms/1000;return Number.isInteger(m)?String(m):m.toFixed(2)}p=p??S.prec;const f=10**p,u=Math.floor(ms/(1000/f)+1e-6),sec=u/f;if(sec>=60){const m=Math.floor(sec/60);return m+':'+(sec-m*60).toFixed(p).padStart(p+3,'0')}return sec.toFixed(p)}
+const lab=s=>s.p==2?'DNF':s.fm!=null?String(s.fm):fmt(val(s))+(s.p==1?'+':'');
 function sessMean(v){const ok=v.filter(x=>x!==Infinity);return ok.length?ok.reduce((a,b)=>a+b,0)/ok.length:NaN}
 function parseTime(t){t=String(t).trim();if(!t)return null;if(/^dnf$/i.test(t))return{t:0,p:2};const plus=/\+$/.test(t);t=t.replace(/\+$/,'');let ms;
   if(/^\d+$/.test(t)){const n=+t;ms=n<100?n*10:n<10000?(Math.floor(n/100)+(n%100)/100)*1000:(Math.floor(n/10000)*60+Math.floor(n/100)%100+(n%100)/100)*1000}
@@ -215,7 +219,7 @@ const sheetOpen=()=>$('#sheet').classList.contains('on')||$('#dlg').classList.co
 function pzIcon(pz){
   const n=CN[pz];
   if(n){const m=Math.min(n,5),c=20/m;let s='';for(let i=0;i<m;i++)for(let j=0;j<m;j++)s+=`<rect x="${2+i*c+.6}" y="${2+j*c+.6}" width="${c-1.2}" height="${c-1.2}" rx="${c*.2}" fill="currentColor"/>`;return `<svg viewBox="0 0 24 24">${s}</svg>`}
-  const P={pyram:'<path d="M12 3 22 20H2Z M7 11.5h10 M12 3v17 M4.5 15.8h12.5" class="ico"/>',skewb:'<rect x="3" y="3" width="18" height="18" rx="2" class="ico"/><path d="M12 3 21 12 12 21 3 12Z" class="ico"/>',minx:'<path d="M12 2.5 21.5 9.4 17.9 20.5H6.1L2.5 9.4Z M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5Z" class="ico"/>',clock:'<circle cx="12" cy="12" r="9.5" class="ico"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 12V6.5" class="ico"/>',sq1:'<path d="M12 2.5 15 8.5 21.5 9 17 13.8 18.3 20.5 12 17.2 5.7 20.5 7 13.8 2.5 9 9 8.5Z" class="ico"/>'};
+  const P={pyram:'<path d="M12 3 22 20H2Z M7 11.5h10 M12 3v17 M4.5 15.8h12.5" class="ico"/>',skewb:'<rect x="3" y="3" width="18" height="18" rx="2" class="ico"/><path d="M12 3 21 12 12 21 3 12Z" class="ico"/>',minx:'<path d="M12 2.5 21.5 9.4 17.9 20.5H6.1L2.5 9.4Z M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5Z" class="ico"/>',clock:'<circle cx="12" cy="12" r="9.5" class="ico"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 12V6.5" class="ico"/>',fto:'<path d="M12 2 22 12 12 22 2 12Z M2 12h20 M12 2v20" class="ico"/>',sq1:'<rect x="3" y="3" width="18" height="18" rx="2" class="ico"/><path d="M21 9.6 12 12 21 14.4M14.4 21 12 12 9.6 21M3 14.4 12 12 3 9.6M9.6 3 12 12 14.4 3" class="ico"/>'};
   return `<svg viewBox="0 0 24 24">${P[pz]||''}</svg>`;
 }
 const pzGrid=cur=>`<div class="pzg">${PZ.map(([k,n])=>`<button data-pz="${k}" class="${k==cur?'on':''}">${pzIcon(k)}${n}</button>`).join('')}</div>`;
@@ -303,7 +307,7 @@ function loop(){
   requestAnimationFrame(loop);
 }
 function down(){
-  if(sheetOpen()||S.input=='typing'&&!timerOnly)return;
+  if(sheetOpen()||S.input=='typing'&&!timerOnly||fmSes(ses()))return;
   if(actx&&actx.state=='suspended')actx.resume();
   if(T.st=='running'){
     const e=performance.now()-T.t0,s=ses(),ph=s.type=='multi'&&!timerOnly?Math.max(1,s.phases||1):1;
@@ -344,8 +348,8 @@ function stop(t){
   if(timerOnly){tEl.textContent=fmt(t);subEl.textContent='';return}
   addSolve(t,T.pen,ses().type=='multi'&&T.splits.length>1?T.splits.slice():null);
 }
-tz.addEventListener('pointerdown',e=>{if(e.target.closest('#cancelInsp,#typeBox'))return;if(e.button>0)return;e.preventDefault();down()});
-tz.addEventListener('pointerup',e=>{if(e.target.closest('#cancelInsp,#typeBox'))return;up()});
+tz.addEventListener('pointerdown',e=>{if(e.target.closest('#cancelInsp,#typeBox,#fmBox'))return;if(e.button>0)return;e.preventDefault();down()});
+tz.addEventListener('pointerup',e=>{if(e.target.closest('#cancelInsp,#typeBox,#fmBox'))return;up()});
 tz.addEventListener('pointercancel',()=>{if(['hold','ready','arm'].includes(T.st))up()});
 tz.addEventListener('contextmenu',e=>e.preventDefault());
 $('#cancelInsp').addEventListener('pointerdown',e=>e.stopPropagation());
@@ -362,14 +366,15 @@ $('#typeOk').onclick=typeAdd;$('#typeIn').addEventListener('keydown',e=>{if(e.ke
 
 /* ---------- render: timer ---------- */
 function renderTimer(){
-  const s=ses(),n=CN[s.puzzle],v=solvesOf(s.id),typing=S.input=='typing'&&!timerOnly;
+  const s=ses(),n=CN[s.puzzle],v=solvesOf(s.id),fm=fmSes(s)&&!!window.FMC,typing=S.input=='typing'&&!timerOnly&&!fm;setFMV(s);
   $('#sesName').textContent=s.name;
   $('#pzName').textContent=(PZN[s.puzzle]||s.puzzle)+(sesTrain(s)?' · '+TRN[s.train]:'')+(s.type=='comp'?` · ${v.length%5+1}/5`:'');
   $('#banner').hidden=!timerOnly;
-  $('#scr').textContent=timerOnly?'':curScr;$('#scr').style.whiteSpace=s.puzzle=='minx'?'pre-line':'normal';
-  $('.scrbar').classList.toggle('off',!!timerOnly);
-  tEl.hidden=typing;$('#typeBox').hidden=!typing;
-  if(T.st=='idle'){
+  $('#scr').textContent=timerOnly?'':curScr;$('#scr').classList.toggle('minx',s.puzzle=='minx');$('#scr').hidden=fm;
+  $('.scrbar').classList.toggle('off',!!timerOnly);$('.scrbar').hidden=fm;
+  tEl.hidden=typing||fm;$('#typeBox').hidden=!typing;$('#fmBox').hidden=!fm;if(fm){$('#fmBox').innerHTML=FMC.box(s);FMC.bindBox($('#fmBox'))}else $('#fmBox').innerHTML='';
+  if(T.st=='idle'&&fm){subEl.textContent='';$('#after').innerHTML=''}
+  else if(T.st=='idle'){
     const last=v.find(x=>x.id==lastId);
     if(!timerOnly){tEl.textContent=last?lab(last):fmt(0);
       if(last&&last.sp){const d=last.sp.map((x,i)=>x-(i?last.sp[i-1]:0));subEl.textContent=d.map(x=>fmt(x)).join(' · ')}else subEl.textContent='';}
@@ -380,7 +385,7 @@ function renderTimer(){
       $('[data-a=del]',af).onclick=async()=>{if(await confirmDel('Delete this solve?')){delSolves([last.id]);lastId=null;renderTimer()}};
     }else af.innerHTML='';
   }
-  const showD=S.draw,showS=S.showStats;$('#draw').hidden=!showD;$('#mini').hidden=!showS;$('#botRow').classList.toggle('one',!(showD&&showS));$('#botRow').hidden=!showD&&!showS;
+  const showD=S.draw,showS=S.showStats;$('#draw').hidden=!showD;$('#mini').hidden=!showS;$('#botRow').classList.toggle('one',!(showD&&showS));$('#botRow').hidden=!showD&&!showS||fm;
   if(showD)$('#draw').innerHTML=curScr&&!timerOnly&&pv(s.puzzle,curScr)?pv(s.puzzle,curScr):`<div class="mut" style="display:grid;place-items:center;gap:6px;font-size:13px"><div style="width:38px;color:var(--ink)">${pzIcon(s.puzzle)}</div>${timerOnly?'Timer only':'No preview'}</div>`;
   if(showS){const vals=v.map(val),A=parseAvgs(S.cardAvgs).slice(0,3);
     $('#mini').innerHTML=A.map(a=>[a.k.toUpperCase(),curA(vals,a)]).concat([['MEAN',sessMean(vals)]]).map(([k,x])=>`<div class="st"><span class="cap">${k}</span><b>${fmt(x)}</b></div>`).join('')}
@@ -391,7 +396,7 @@ function renderTimer(){
 function centerTime(){
   if(ui.tab!='timer'||document.body.classList.contains('focus'))return;
   const box=$('#tz'),r=box.getBoundingClientRect();if(!r.height)return;
-  const el=tEl.hidden?$('#typeBox'):tEl,top=r.top+el.offsetTop,bot=top+el.offsetHeight;// offsets ignore the transform
+  const el=!$('#fmBox').hidden?$('#fmBox'):tEl.hidden?$('#typeBox'):tEl,top=r.top+el.offsetTop,bot=top+el.offsetHeight;// offsets ignore the transform
   const want=window.innerHeight/2-(top+bot)/2,sub=subEl.offsetHeight+22;
   const lo=r.top+14-top,hi=r.bottom-6-sub-bot;
   box.style.setProperty('--ty',Math.round(Math.max(Math.min(lo,0),Math.min(hi,want)))+'px');
@@ -406,9 +411,9 @@ function detail(id){
   openSheet('Time Detail',`
     <div class="row"><div class="big" id="dT" style="font-size:42px">${esc(lab(s))}</div><span class="sp"></span><span class="chip">${esc(PZN[s.pz]||s.pz)}</span><div style="width:26px">${pzIcon(s.pz)}</div></div>
     <div class="mut" style="font-family:var(--mono);font-size:13px">${esc(new Date(s.d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}${s.p==1?' · raw '+fmt(s.t):''}</div>
-    <div class="scrl" style="margin-top:12px;white-space:${s.pz=='minx'?'pre-line':'normal'}">${esc(s.s||'No scramble')}</div>
+    <div class="scrl ${s.pz=='minx'?'minx':''}" style="margin-top:12px">${esc(s.s||'No scramble')}</div>${s.sol!=null?`<div class="sh-s">SOLUTION${s.fm!=null?' · '+s.fm+' MOVES':''}${s.dur?' · '+Math.floor(s.dur/60000)+':'+String(Math.floor(s.dur/1000)%60).padStart(2,'0')+' USED':''}</div><div class="scrl" style="white-space:pre-line">${esc(s.steps||s.sol||'–')}</div>${s.steps&&s.sol?`<div class="scrl" style="margin-top:6px">${esc(s.sol)}</div>`:''}`:''}
     ${s.s&&pv(s.pz,s.s)?`<div style="margin:12px auto 0;max-width:300px">${pv(s.pz,s.s)}</div>`:''}
-    <div class="row" style="justify-content:center;margin-top:12px" id="dPen">${['OK','+2','DNF'].map((t,i)=>`<button data-p="${i}" class="btn sm ${s.p==i?'pri':''}">${t}</button>`).join('')}</div>
+    <div class="row" style="justify-content:center;margin-top:12px" id="dPen">${s.fm!==undefined?'':['OK','+2','DNF'].map((t,i)=>`<button data-p="${i}" class="btn sm ${s.p==i?'pri':''}">${t}</button>`).join('')}</div>
     ${sp?`<div class="sh-s">SPLITS</div><div class="bars">${sp.map((x,i)=>`<div class="bar"><span>${esc(pn[i]||'Phase '+(i+1))}</span><div><i style="width:${(x/s.t*100).toFixed(1)}%"></i></div><em>${fmt(x)}</em></div>`).join('')}</div>`:''}
     <div class="row" style="margin-top:14px"><button id="dCopy" class="btn sm tint">${I(IC.copy)}Copy Solve</button><button id="dShare" class="btn sm tint">${I(IC.share)}Share Solve</button><span class="sp"></span><button id="dDel" class="btn sm dan tint" aria-label="Delete">${I(IC.trash)}</button></div>
     ${n==3&&s.s?`<button id="dX" class="btn sm" style="margin-top:8px">${I(IC.cross)}Cross solutions</button>`:''}
@@ -634,8 +639,8 @@ function metronome(){
 }
 
 /* ---------- csTimer import / export ---------- */
-const CST={'333':'333','222so':'222','222':'222','444wca':'444','444':'444','555wca':'555','555':'555','666wca':'666','666':'666','777wca':'777','777':'777','333oh':'333oh','333ni':'333bf','444bld':'444bf','555bld':'555bf','333fm':'333fm','pyrso':'pyram','pyram':'pyram','skbso':'skewb','skb':'skewb','mgmp':'minx','minx':'minx','clkwca':'clock','clk':'clock','sqrs':'sq1','sq1':'sq1','sq1h':'sq1'};
-const CSTR={'333':'333','222':'222so','444':'444wca','555':'555wca','666':'666wca','777':'777wca','333oh':'333oh','333bf':'333ni','444bf':'444bld','555bf':'555bld','333fm':'333fm','pyram':'pyrso','skewb':'skbso','minx':'mgmp','clock':'clkwca','sq1':'sqrs'};
+const CST={'333':'333','222so':'222','222':'222','444wca':'444','444':'444','555wca':'555','555':'555','666wca':'666','666':'666','777wca':'777','777':'777','333oh':'333oh','333ni':'333bf','444bld':'444bf','555bld':'555bf','333fm':'333fm','pyrso':'pyram','pyram':'pyram','skbso':'skewb','skb':'skewb','mgmp':'minx','minx':'minx','clkwca':'clock','clk':'clock','sqrs':'sq1','sq1':'sq1','sq1h':'sq1','fto':'fto'};
+const CSTR={'333':'333','222':'222so','444':'444wca','555':'555wca','666':'666wca','777':'777wca','333oh':'333oh','333bf':'333ni','444bf':'444bld','555bf':'555bld','333fm':'333fm','pyram':'pyrso','skewb':'skbso','minx':'mgmp','clock':'clkwca','sq1':'sqrs','fto':'fto'};
 function importCsTimer(text){
   const j=JSON.parse(text);let sd={};
   try{sd=j.properties&&j.properties.sessionData;if(typeof sd=='string')sd=JSON.parse(sd)}catch(e){sd={}}sd=sd||{};
@@ -755,6 +760,7 @@ function renderSettings(){
 function go(tab){if(tab=='settings'&&ui.tab=='settings')ui.setPage='';ui.tab=tab;saveUI();if(tab!='times'){selMode=false;sel.clear()}render();const v=$('#v-'+tab);if(v&&tab!='settings')v.scrollTop=0}
 $$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 function render(){
+  setFMV(ses());
   $$('.view').forEach(v=>v.classList.toggle('on',v.id=='v-'+ui.tab));
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==ui.tab));
   if(ui.tab!='stats'&&trendRO){trendRO.disconnect();trendRO=null}
@@ -762,6 +768,7 @@ function render(){
 }
 /* Android back button */
 window.onAndroidBack=function(){
+  if(window.FMC&&FMC.active()&&!sheetOpen()&&!$('#dlg').classList.contains('on'))return FMC.back();
   if($('#dlg').classList.contains('on')){$('#dlgN').click();return true}
   if(sheetOpen()){const b=$('#sheet [data-back]');if(b)b.click();else dismissSheet();return true}
   if(T.st!='idle'){if(T.st=='inspect'||T.next=='runI')cancelInsp();return true}
@@ -776,7 +783,11 @@ window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,she
 /* one-off repair: an early Cube X CSV import read millisecond times as seconds (19175 ms became 5h 19m) */
 (()=>{if(LS.get('cl.fixcx',0))return;const ids=new Set(state.sessions.filter(s=>/^Cube X/.test(s.name)).map(s=>s.id));let n=0;
   state.solves.forEach(x=>{if(ids.has(x.sid)&&x.t>=3600000&&x.t%1000==0){x.t/=1000;n++;op('v',x.id,strip(x))}});LS.set('cl.fixcx',1);if(n){saveLocal();setTimeout(()=>toast(`Fixed ${n} Cube X times`),800)}})();
-applyTheme();curScr=genScr();render();
+/* FMC attempts (fmc.js) */
+if(window.FMC){FMC.init({ses,solvesOf,val,lab,fmt:x=>fmt(x),renderTimer:()=>{if(ui.tab=='timer')renderTimer()},curScr:()=>curScr,openSheet,closeSheet,toast,ask,copy,
+  addFm(o){const so={id:rid(),sid:o.sid,t:o.t,p:o.p,fm:o.fm,d:Date.now(),s:o.s,pz:'333fm',sol:o.sol,steps:o.steps,dur:o.dur};if(o.c)so.c=o.c;putSolve(so);lastId=so.id;
+    if(!o.own&&o.sid==S.cur){if(curScr)prevScrs.push(curScr);curScr=genScr()}}})}
+applyTheme();curScr=genScr();render();if(window.FMC&&fmSes(ses()))FMC.resume();
 /* an export shared to CubeTime from another app ("Share" or "Open with") */
 window.onSharedImport=()=>{let t='';try{t=AB&&AB.takeShared?AB.takeShared():''}catch(e){}if(!t)return;
   try{toast(bulk(()=>importBackup(t)),6000);lastId=null;render()}catch(e){toast('Couldn’t find any solve times in what was shared',4000)}};
