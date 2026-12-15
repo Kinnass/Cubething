@@ -42,7 +42,9 @@ function Cube3D(host,opts){
     /* group stickers by the cubie they sit on */
     const by=new Map();for(const k of st){const c=sub(k.p,k.nm),id=key(c);(by.get(id)||by.set(id,[]).get(id)).push(k)}
     const sp=anim&&anim.sp,ang=anim?anim.ang*anim.e:0;
-    const list=(anim?all:surf).map(c=>{const turn=!!(sp&&sp.test(c));return {c,turn,blk:sp?(turn?1:(c[sp.ax]<0?0:2)):1,st:by.get(key(c))||[]}});
+    /* while a layer turns: the pieces below the turning slab, the slab, the pieces above it (along the turn axis) */
+    let lo=Infinity,hi=-Infinity;if(sp)for(const c of all)if(sp.test(c)){lo=Math.min(lo,c[sp.ax]);hi=Math.max(hi,c[sp.ax])}
+    const list=(anim?all:surf).map(c=>{const turn=!!(sp&&sp.test(c));return {c,turn,blk:sp?(turn?1:(c[sp.ax]<lo?0:2)):1,st:by.get(key(c))||[]}});
     const camW=rot(rot([0,0,CAM],0,-pitch*D2R),1,-yaw*D2R);/* camera in world space */
     const tf=(p,turn)=>view(turn?rot(p,sp.ax,ang):p);
     for(const q of list){q.v=tf(q.c,q.turn);q.d=Math.hypot(q.v[0],q.v[1],q.v[2]-CAM)}

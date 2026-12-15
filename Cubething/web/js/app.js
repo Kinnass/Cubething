@@ -25,6 +25,59 @@ const IC={
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',display:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
 };
 
+/* ---------- other timers (Cube X, Twisty Timer, CubeDesk, CSV/JSON exports) ---------- */
+function pzFrom(v){const r=pzFrom0(v);return r&&PZN[r]?r:null}
+function pzFrom0(v){const s=String(v||'').toLowerCase().replace(/\s+/g,'');if(!s)return null;
+  if(CST[s])return CST[s];if(PZN[s])return s;
+  const m=s.match(/([2-7])x\1/);const bld=/bld|blind|\bbf/.test(s),oh=/oh|one.?hand/.test(s);
+  if(m){const n=m[1]+m[1]+m[1];if(n=='333')return bld?'333bf':oh?'333oh':/fm|fewest/.test(s)?'333fm':'333';return bld&&PZN[n+'bf']?n+'bf':n}
+  if(/pyra/.test(s))return'pyram';if(/skewb/.test(s))return'skewb';if(/mega|minx/.test(s))return'minx';if(/sq|square/.test(s))return'sq1';if(/clock/.test(s))return'clock';if(/fto|octa/.test(s))return'fto';
+  if(/^(222|444|555|666|777)/.test(s))return s.slice(0,3);if(/^333/.test(s))return bld?'333bf':oh?'333oh':'333';return null}
+function parseT(v,ms){if(v==null||v==='')return null;if(typeof v=='number')return isFinite(v)?{t:Math.round(ms?v:v*1000),p:0}:null;
+  let s=String(v).trim();let p=0;if(/dnf/i.test(s)){p=2;s=s.replace(/dnf/ig,'').replace(/[()]/g,'')}if(/\+\s*$/.test(s)||/\(\+2\)|\+2/.test(s)){p=p||1;s=s.replace(/\(?\+2?\)?\s*$/,'')}
+  s=s.replace(/[()s\s]/g,'').replace(',','.');if(!s)return p==2?{t:0,p}:null;
+  let t;if(/^\d+(:\d+){1,2}(\.\d+)?$/.test(s)){t=s.split(':').reduce((a,x)=>a*60+ +x,0)*1000}else if(/^\d+(\.\d+)?$/.test(s)){t=ms&&!s.includes('.')?+s:+s*1000}else return null;
+  return{t:Math.round(t),p}}
+function parseD(v){if(v==null||v==='')return null;if(typeof v=='number'||/^\d{9,14}(\.\d+)?$/.test(String(v).trim())){const n=+v;return n<1e11?n*1000:n}
+  const d=Date.parse(String(v).trim().replace(/^(\d{4}-\d\d-\d\d) /,'$1T'));if(isFinite(d))return d;
+  const m=String(v).match(/(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ ,T]+(\d{1,2}):(\d\d)(?::(\d\d))?)?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime();return null}
+function csvRows(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return[];
+  const cnt=c=>lines.slice(0,5).reduce((a,l)=>a+l.split(c).length-1,0);const dl=['\t',';',',','|'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const row=l=>{const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch=='"'&&l[i+1]=='"'){cur+='"';i++}else if(ch=='"')q=false;else cur+=ch}else if(ch=='"')q=true;else if(ch==dl){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
+  return lines.map(row)}
+const KEYS={t:/^(time|times|result|solve.?time|duration|value|ms|millis|time.?ms|elapsed|final.?time|raw.?time|solve)$/,s:/scr|scramble/,d:/date|timestamp|created|when|day|^at$|started|ended/,p:/pen|dnf|plus|\+2|state|status/,c:/comment|note|remark/,z:/puzzle|event|cube|category|type|scr.?type|discipline/,n:/session|group|folder|list/};
+function colOf(names,k){const i=names.findIndex(n=>KEYS[k].test(n));return i<0?null:i}
+function objsToSolves(arr,ctx){/* arr of plain objects */const out=[];
+  for(const o of arr){if(!o||typeof o!='object')continue;const ks=Object.keys(o),low=ks.map(k=>k.toLowerCase().replace(/[\s_-]/g,''));
+    const g=k=>{const i=colOf(low,k);return i==null?undefined:o[ks[i]]};let tv=g('t');const msK=low.some(k=>/ms|millis/.test(k));
+    if(tv==null||typeof tv=='object')continue;let ms=msK||(typeof tv=='number'&&Number.isInteger(tv)&&tv>=1000);
+    const r=parseT(tv,ms);if(!r)continue;let p=r.p;low.forEach((k,i)=>{if(!KEYS.p.test(k))return;const pv=o[ks[i]];if(pv==null||pv===false||pv===''||pv===0&&!/pen/.test(k))return;const ps=String(pv).toLowerCase();
+      if(pv===true){p=/dnf/.test(k)?2:Math.max(p,1);return}if(/dnf|^2$|^-1$/.test(ps))p=2;else if(/\+2|plus|^1$|^2000$/.test(ps))p=Math.max(p,1)});
+    out.push({t:r.t,p,d:parseD(g('d')),s:String(g('s')||''),c:g('c')?String(g('c')):'',pz:pzFrom(g('z'))||ctx.pz,n:g('n')!=null&&typeof g('n')!='object'?String(g('n')):ctx.n})}
+  return out}
+function collectJson(j,ctx,out){if(Array.isArray(j)){if(j.some(x=>x&&typeof x=='object'&&!Array.isArray(x)))out.push(...objsToSolves(j,ctx));j.forEach(x=>{if(x&&typeof x=='object')for(const[k,v]of Object.entries(x))if(v&&typeof v=='object')collectJson(v,{n:x.name||x.title||x.sessionName||ctx.n,pz:pzFrom(x.puzzle||x.event||x.cube||x.type||x.category)||ctx.pz},out)});return}
+  if(j&&typeof j=='object')for(const[k,v]of Object.entries(j))if(v&&typeof v=='object')collectJson(v,{n:j.name||j.title||(/^\d+$/.test(k)||/solve|time|result|data|session/i.test(k)?ctx.n:k),pz:pzFrom(j.puzzle||j.event||j.cube||j.type||j.category)||pzFrom(k)||ctx.pz},out)}
+function importGeneric(text){let rows=[];text=String(text||'').trim();
+  let j=null;try{j=JSON.parse(text)}catch(e){}
+  if(j&&typeof j=='object')collectJson(j,{n:null,pz:null},rows);
+  else{const r=csvRows(text);if(!r.length)throw 0;const head=r[0].map(x=>x.toLowerCase().replace(/[\s_-]/g,''));
+    const hasHead=head.some(h=>KEYS.t.test(h))&&!parseT(r[0][head.findIndex(h=>KEYS.t.test(h))]);
+    if(hasHead)rows=objsToSolves(r.slice(1).map(v=>Object.fromEntries(r[0].map((h,i)=>[h,v[i]]))),{n:null,pz:null});
+    else{/* no header: Twisty Timer style "time;scramble;date[;DNF/+2]" or just a list of times */
+      const w=Math.max(...r.map(x=>x.length));let ti=-1,bestN=0;for(let i=0;i<w;i++){const n=r.filter(x=>parseT(x[i])&&/[\d]/.test(x[i])&&!/^\d{9,}$/.test(x[i])).length;if(n>bestN){bestN=n;ti=i}}
+      if(ti<0||bestN<r.length*.5)throw 0;const ints=r.every(x=>/^\d+$/.test(x[ti]||''));const ms=ints&&r.some(x=>+x[ti]>=1000);
+      for(const x of r){const t=parseT(x[ti],ms);if(!t)continue;let d=null,s='',p=t.p,c='';
+        x.forEach((v,i)=>{if(i==ti||!v)return;const dd=/\d{4}|\d{9,}/.test(v)&&!/[RUFLDB]'?2?\s+[RUFLDB]/.test(v)?parseD(v):null;
+          if(dd&&!d)d=dd;else if(/^(dnf|\+2|1|2)$/i.test(v)&&i>ti){if(/dnf|2/i.test(v)&&!/\+2/.test(v))p=2;else p=Math.max(p,1)}else if(/[RUFLDBrufldbxyz/\\(]/.test(v)&&/\s/.test(v)&&!s)s=v;else if(!c&&i>ti)c=v});
+        rows.push({t:t.t,p,d,s,c,pz:null,n:null})}}}
+  rows=rows.filter(x=>isFinite(x.t)&&x.t>=0&&(x.t>0||x.p==2));if(!rows.length)throw 0;
+  const have=new Set(state.solves.map(x=>x.s+'|'+x.d+'|'+x.t)),byKey=new Map();let base=Date.now()-rows.length*60000,ns=0,nv=0;
+  rows.forEach((x,i)=>{if(!x.d)x.d=base+i*60000});
+  for(const x of rows){if(have.has(x.s+'|'+x.d+'|'+x.t))continue;const pz=x.pz||'333',k=(x.n||'')+'|'+pz;let s=byKey.get(k);
+    if(!s){const nm=('Cube X · '+(x.n||PZN[pz]||pz)).slice(0,40);s=state.sessions.find(y=>y.name==nm&&y.puzzle==pz);if(!s){s=newSes({name:nm,puzzle:pz,type:'std'});putSession(s);ns++}byKey.set(k,s)}
+    const so={id:rid(),sid:s.id,t:x.t,p:x.p,d:x.d,s:x.s,pz};if(x.c)so.c=x.c;state.solves.push(so);op('v',so.id,strip(so));nv++}
+  state.solves.sort((a,b)=>a.d-b.d);saveLocal();return[byKey.size,nv]}
+
 /* ---------- settings ---------- */
 const ACC=[['#3d6cff','#5aa9ff'],['#ff4f45','#ffa23a'],['#0f9f63','#7fd45a'],['#f0357f','#ff8a5c'],['#008f95','#36d1c4'],['#7b55ff','#c06bff'],['#e0a100','#ffd447'],['#5a5f6e','#8f95a5']];
 const BGP=[['#0f2027','#2c5364',160],['#141e30','#243b55',180],['#ff7e5f','#feb47b',135],['#8360c3','#2ebf91',135],['#00c6ff','#0072ff',150],['#f953c6','#b91d73',135],['#11998e','#38ef7d',135],['#232526','#414345',180],['#ffecd2','#fcb69f',135],['#a1c4fd','#c2e9fb',160]];
@@ -48,7 +101,8 @@ const solvesOf=id=>state.solves.filter(s=>s.sid==id);
 const strip=o=>{const r={...o};delete r.id;return r};
 function saveLocal(){if(!LS.set('cl.state',state))toast('Storage full: copy a backup in Settings → Data');LS.set('cl.cfg',S)}
 function saveUI(){LS.set('cl.ui',ui)}
-function op(k,id,d){if(!DB_ON)return;queue=queue.filter(o=>!(o.k==k&&o.id==id));queue.push({k,id,d:d==null?null:JSON.parse(JSON.stringify(d))});LS.set('cl.q',queue);flush()}
+let bulkQ=null;
+function op(k,id,d){if(!DB_ON)return;if(bulkQ){bulkQ.push({k,id,d:d==null?null:JSON.parse(JSON.stringify(d))});return}queue=queue.filter(o=>!(o.k==k&&o.id==id));queue.push({k,id,d:d==null?null:JSON.parse(JSON.stringify(d))});LS.set('cl.q',queue);flush()}
 let cfgT=0;
 function setCfg(k,v){S[k]=v;saveLocal();applyTheme();clearTimeout(cfgT);cfgT=setTimeout(()=>op('cfg','main',S),700)}
 function putSolve(s){const i=state.solves.findIndex(x=>x.id==s.id);if(i<0)state.solves.push(s);else state.solves[i]=s;saveLocal();op('v',s.id,strip(s))}
@@ -57,6 +111,8 @@ function putSession(s){const i=state.sessions.findIndex(x=>x.id==s.id);if(i<0)st
 
 /* ---------- sync with Claude account (web version only) ---------- */
 const DB_ON=!AB;
+/* many changes at once (imports): queue them together instead of rewriting the sync queue for every solve */
+function bulk(fn){bulkQ=[];try{return fn()}finally{const b=bulkQ;bulkQ=null;if(b.length){const ks=new Set(b.map(o=>o.k+'|'+o.id));queue=queue.filter(o=>!ks.has(o.k+'|'+o.id)).concat(b);LS.set('cl.q',queue);flush()}}}
 let DB=null,BASE='',flushing=false,sync=AB?'app':'local';
 const pathOf=o=>o.k=='v'?BASE+'/'+o.id:o.k=='s'?BASE+'/lists/sessions/'+o.id:BASE+'/lists/settings/main';
 function setSync(v){sync=v;const el=$('#syncSt');if(el)renderSync(el)}
@@ -596,8 +652,10 @@ function exportCsTimer(){
   out.properties={sessionData:JSON.stringify(sd),sessionN:state.sessions.length};return JSON.stringify(out);
 }
 function importBackup(text){
-  const j=JSON.parse(text);if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return `Imported ${a} sessions, ${b} solves from csTimer`}
-  if(!Array.isArray(j.sessions)||!Array.isArray(j.solves))throw 0;let a=0,b=0;const hs=new Set(state.sessions.map(x=>x.id)),hv=new Set(state.solves.map(x=>x.id));
+  let j=null;try{j=JSON.parse(text)}catch(e){}
+  const gen=()=>{const[a,b]=importGeneric(text);return b?`Imported ${b} solves into ${a} session${a==1?"":"s"}`:"Nothing new: you already have all those solves"};
+  if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return `Imported ${a} sessions, ${b} solves from csTimer`}
+  if(!Array.isArray(j.sessions)||!Array.isArray(j.solves))return gen();let a=0,b=0;const hs=new Set(state.sessions.map(x=>x.id)),hv=new Set(state.solves.map(x=>x.id));
   for(const x of j.sessions)if(x&&x.id&&!hs.has(x.id)){putSession({id:String(x.id),name:String(x.name||'Imported').slice(0,40),type:TYPES[x.type]?x.type:'std',puzzle:PZN[x.puzzle]?x.puzzle:'333',phases:+x.phases||4,pn:Array.isArray(x.pn)?x.pn.map(String):[],created:+x.created||Date.now(),...(x.train&&TRN[x.train]?{train:x.train}:{}),...(x.pin?{pin:true}:{})});a++}
   for(const x of j.solves)if(x&&x.id&&!hv.has(x.id)&&isFinite(+x.t)){const so={id:String(x.id),sid:String(x.sid),t:+x.t,p:[0,1,2].includes(+x.p)?+x.p:0,d:+x.d||Date.now(),s:String(x.s||''),pz:PZN[x.pz]?x.pz:'333'};if(x.c)so.c=String(x.c);if(Array.isArray(x.sp))so.sp=x.sp.map(Number);state.solves.push(so);op('v',so.id,strip(so));b++}
   state.solves.sort((x,y)=>x.d-y.d);saveLocal();return `Imported ${a} sessions, ${b} solves`;
@@ -652,7 +710,7 @@ function renderSettings(){
   else if(p=='data')h=back('Data')+`<div class="grp"><div class="it"><span id="syncSt"></span></div></div>
     <div class="gh">BACKUP</div><div class="grp">
     <div class="it"><div class="lb">CubeTime backup<small>All sessions and solves.</small></div><button id="expC" class="btn sm tint">${AB?'Save file':'Copy'}</button><button id="expS" class="btn sm tint" ${AB?'':'hidden'}>Share</button></div>
-    <div class="it"><div class="lb">Import times<small>A CubeTime backup or an export from another timer (csTimer works). Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
+    <div class="it"><div class="lb">Import times<small>A CubeTime backup or an export from another timer: Cube X, csTimer, Twisty Timer and most CSV/JSON exports work. Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
     <div class="it"><div class="lb">Export for csTimer<small>Opens in csTimer with Import data.</small></div><button id="expT" class="btn sm tint">${AB?'Save file':'Copy'}</button></div></div>
     <div class="gh">DANGER ZONE</div><div class="grp"><div class="it"><div class="lb">Clear this session<small>Deletes all solves in “${esc(ses().name)}”.</small></div><button id="clrS" class="btn sm dan tint">Clear</button></div></div>`;
   else if(p=='about')h=back('Info')+`<div class="card"><div class="row"><img class="logo" src="${logoSrc()}" alt="CubeTime logo" width="64" height="64"><div><b style="font-size:20px">CubeTime</b><div class="mut">Version ${esc(appVer())}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>${AB&&AB.checkUpdate?`<div class="gh" style="margin-top:18px">UPDATES</div><div class="grp"><div class="it"><div class="lb">Check for updates when the app opens<small>If a new build is out, CubeTime downloads it and Android asks you to tap Install. Your times are kept.</small></div><button class="tog" id="auUp" aria-pressed="${!!AB.getAutoUpdate()}" aria-label="Check for updates automatically"></button></div><div class="it"><div class="lb">Installed version ${esc(appVer())}</div><button id="chUp" class="btn sm tint">Check now</button></div></div>`:''}`;
@@ -678,9 +736,9 @@ function renderSettings(){
   const ec=$('#expC',el);if(ec)ec.onclick=()=>{const t=JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves});AB?saveFile(`cubetime-backup-${stamp()}.json`,t):copy(t)};
   const es=$('#expS',el);if(es)es.onclick=()=>share(JSON.stringify({app:'cubeline',v:2,sessions:state.sessions,solves:state.solves}));
   const et=$('#expT',el);if(et)et.onclick=()=>{const t=exportCsTimer();AB?saveFile(`cstimer-export-${stamp()}.txt`,t):copy(t)};
-  const doImp=t=>{try{toast(importBackup(t));render()}catch(e){toast('That isn’t a CubeTime backup or csTimer export')}};
-  const iF=$('#impF',el);if(iF)iF.onclick=()=>pickFile('.json,.txt,application/json,text/plain',t=>doImp(t));
-  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a CubeTime backup or the text of a csTimer export.</p><textarea id="impT"></textarea><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{$('#impOk',sh).onclick=()=>{const t=$('#impT',sh).value;closeSheet();doImp(t)}});
+  const doImp=t=>{try{toast(bulk(()=>importBackup(t)));render()}catch(e){toast('Couldn’t find any solve times in that file')}};
+  const iF=$('#impF',el);if(iF)iF.onclick=()=>pickFile('.json,.txt,.csv,.tsv,.cbx,application/json,text/plain,text/csv,text/*,*/*',t=>doImp(t));
+  const iP=$('#impP',el);if(iP)iP.onclick=()=>openSheet('Paste backup',`<p class="mut" style="margin-top:0">Paste a CubeTime backup, or the text of an export from Cube X, csTimer or another timer.</p><textarea id="impT"></textarea><button id="impOk" class="btn pri" style="margin-top:10px;width:100%">Import</button>`,sh=>{$('#impOk',sh).onclick=()=>{const t=$('#impT',sh).value;closeSheet();doImp(t)}});
   const cs=$('#clrS',el);if(cs)cs.onclick=async()=>{const v=solvesOf(ses().id);if(!v.length){toast('Nothing to clear');return}if(await ask(`Delete all ${v.length} solves in “${ses().name}”?`)){delSolves(v.map(x=>x.id));lastId=null;toast('Cleared')}};
 }
 
