@@ -36,11 +36,16 @@ function check(kind,alg,n){
   if(kind=='swap'){if(cnt(n,alg+' '+alg)&&check('pll',alg))return 'not a swap';return ''}
   if(kind=='cyc'){if(d.length>(n>3?6:9))return 'not a 3-cycle ('+d.length+' stickers)';if(cnt(n,alg+' '+alg+' '+alg))return 'order is not 3';return ''}
   return 'unknown kind'}
-const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'),require('../web/js/algs-gen5.js'),require('../web/js/algs-gen6.js'),require('../web/js/algs-gen7.js'),fs.existsSync(__dirname+'/../web/js/algs-gen4.js')?require('../web/js/algs-gen4.js'):[]);
+const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'),require('../web/js/algs-gen5.js'),require('../web/js/algs-gen6.js'),require('../web/js/algs-gen7.js'),fs.existsSync(__dirname+'/../web/js/algs-gen8.js')?require('../web/js/algs-gen8.js'):[],fs.existsSync(__dirname+'/../web/js/algs-gen4.js')?require('../web/js/algs-gen4.js'):[]);
+// every edge paired and every centre solved (relative to its face)
+function paired(n,alg){const g=netGrid(n,alg);for(const f in g){const m=g[f][1][1];for(let r=1;r<n-1;r++)for(let c=1;c<n-1;c++)if(g[f][r][c]!=m)return false;
+    for(const row of [[0,1],[n-1,1]])for(let c=2;c<n-1;c++){if(g[f][row[0]][c]!=g[f][row[0]][1])return false}
+    for(let r=2;r<n-1;r++){if(g[f][r][0]!=g[f][1][0]||g[f][r][n-1]!=g[f][1][n-1])return false}}return true}
 let bad=0;
 for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if(set.kind=='cyc4')set.kind='cyc';const cases=set.from?null:set.cases;if(!cases)continue;
   for(const [nm,alg] of cases){let r=check(set.id=='cmll'?'cmll':set.kind,alg,set.n);if(r=='does nothing'&&/^zbls-/.test(set.id))r='';// edge-orientation-only ZBLS cases leave the slots solved
     if(r=='does nothing'&&/^[45][xt]-/.test(set.id))r='';// same-colour centre cycle: checked by sticker id in gen-bigbld
+    if(!r&&/^l2e/.test(set.id)){const c=cases.find(x=>x[1]==alg),su=c[2]||C.invert?.(alg)||'';if(c[2]){if(paired(set.n,su))r='setup is already paired';else if(!paired(set.n,su+' '+alg))r='does not pair the edges'}}
     if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
 for(const [k,o] of [['OLL',C.OLL],['PLL',C.PLL]])for(const nm in o){const r=check(k=='PLL'?'pll':'ll',o[nm]);if(r){bad++;console.log(`333 ${k} ${nm}: ${r}`)}}
 console.log(bad?bad+' problems':'all good');
