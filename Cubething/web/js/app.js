@@ -635,13 +635,12 @@ function importCsTimer(text){
   let ns=0,nv=0;const have=new Set(state.solves.map(x=>x.s+'|'+x.d));
   for(const key of Object.keys(j).filter(k=>/^session\d+$/.test(k)).sort((a,b)=>+a.slice(7)-+b.slice(7))){
     const arr=Array.isArray(j[key])?j[key]:(()=>{try{return JSON.parse(j[key])}catch(e){return []}})();if(!arr.length)continue;
-    const num=key.slice(7),info=sd[num]||{},type=(info.opt&&info.opt.scrType)||'333';
+    const num=key.slice(7),info=sd[num]||{},type=(info.opt&&info.opt.scrType)||info.scrType||'333';
     const pz=CST[type]||(type.startsWith('222')?'222':type.startsWith('444')?'444':type.startsWith('555')?'555':'333');
-    const s=newSes({name:String(info.name??('csTimer '+num)).slice(0,40),puzzle:pz,type:pz=='333'&&!CST[type]?'play':'std'});
-    putSession(s);ns++;
+    const nm=String(info.name??('csTimer '+num)).slice(0,40);let s=null,used=false;const sesFor=()=>{if(!s){s=state.sessions.find(y=>y.name==nm&&y.puzzle==pz);if(!s){s=newSes({name:nm,puzzle:pz,type:pz=='333'&&!CST[type]?'play':'std'});putSession(s)}}if(!used){used=true;ns++}return s};
     for(const e of arr){if(!Array.isArray(e)||!Array.isArray(e[0]))continue;const pen=e[0][0],t=e[0][1];if(!isFinite(t))continue;
       const d=(+e[3]||Date.now()/1000)*1000,sc=String(e[1]||'');if(have.has(sc+'|'+d))continue;
-      const so={id:rid(),sid:s.id,t:Math.round(t),p:pen==-1?2:pen==2000?1:0,d,s:sc,pz};if(e[2])so.c=String(e[2]);
+      const so={id:rid(),sid:sesFor().id,t:Math.round(t),p:pen==-1?2:pen==2000||pen==1||pen==2?1:0,d,s:sc,pz};if(e[2])so.c=String(e[2]);
       if(e[0].length>2){const c=e[0].slice(2).reverse().map(Number).filter(isFinite);if(c.length){so.sp=c.concat([Math.round(t)])}}
       state.solves.push(so);op('v',so.id,strip(so));nv++}
   }
@@ -652,9 +651,11 @@ function exportCsTimer(){
   out.properties={sessionData:JSON.stringify(sd),sessionN:state.sessions.length};return JSON.stringify(out);
 }
 function importBackup(text){
-  let j=null;try{j=JSON.parse(text)}catch(e){}
+  let j=null;text=String(text||'').replace(/^\uFEFF/,'');try{j=JSON.parse(text)}catch(e){
+    /* exports with a label in front (Cube X starts with "document:") */
+    const i=text.indexOf('{'),k=text.lastIndexOf('}');if(i>=0&&k>i)try{j=JSON.parse(text.slice(i,k+1));text=text.slice(i,k+1)}catch(e2){}}
   const gen=()=>{const[a,b]=importGeneric(text);return b?`Imported ${b} solves into ${a} session${a==1?"":"s"}`:"Nothing new: you already have all those solves"};
-  if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return `Imported ${a} sessions, ${b} solves from csTimer`}
+  if(!j||typeof j!='object')return gen();if(j&&!j.app&&Object.keys(j).some(k=>/^session\d+$/.test(k))){const[a,b]=importCsTimer(text);return b?`Imported ${b} solves into ${a} session${a==1?'':'s'}`:'Nothing new: you already have all those solves'}
   if(!Array.isArray(j.sessions)||!Array.isArray(j.solves))return gen();let a=0,b=0;const hs=new Set(state.sessions.map(x=>x.id)),hv=new Set(state.solves.map(x=>x.id));
   for(const x of j.sessions)if(x&&x.id&&!hs.has(x.id)){putSession({id:String(x.id),name:String(x.name||'Imported').slice(0,40),type:TYPES[x.type]?x.type:'std',puzzle:PZN[x.puzzle]?x.puzzle:'333',phases:+x.phases||4,pn:Array.isArray(x.pn)?x.pn.map(String):[],created:+x.created||Date.now(),...(x.train&&TRN[x.train]?{train:x.train}:{}),...(x.pin?{pin:true}:{})});a++}
   for(const x of j.solves)if(x&&x.id&&!hv.has(x.id)&&isFinite(+x.t)){const so={id:String(x.id),sid:String(x.sid),t:+x.t,p:[0,1,2].includes(+x.p)?+x.p:0,d:+x.d||Date.now(),s:String(x.s||''),pz:PZN[x.pz]?x.pz:'333'};if(x.c)so.c=String(x.c);if(Array.isArray(x.sp))so.sp=x.sp.map(Number);state.solves.push(so);op('v',so.id,strip(so));b++}
