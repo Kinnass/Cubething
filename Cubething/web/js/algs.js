@@ -14,8 +14,8 @@ const EXTRA=[
 ];
 /* ---------- build the library ---------- */
 const SETS=[];{
-  const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[]),...(typeof ALG_GEN6!='undefined'?ALG_GEN6:[])],ids3=new Set(g3.map(s=>s.id));
-  const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN.filter(s=>!(typeof ALG_GEN6!='undefined'&&/^[45]bf$|^555bf$|^444bf$/.test(s.ev))),...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
+  const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[]),...(typeof ALG_GEN6!='undefined'?ALG_GEN6:[]),...(typeof ALG_GEN7!='undefined'?ALG_GEN7:[])],ids3=new Set(g3.flatMap(s=>[s.id,...(s.replaces||[])]));
+  const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN.filter(s=>!ids3.has(s.id)&&!(typeof ALG_GEN6!='undefined'&&/^[45]bf$|^555bf$|^444bf$/.test(s.ev))),...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[]).filter(s=>!ids3.has(s.id))],byId={};all.forEach(s=>byId[s.id]=s);
   for(const s of all.concat(EXTRA)){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
     else if(s.from=='OLL')set={...s,cases:Object.entries(OLL).map(([k,a])=>['OLL '+k,a])};
