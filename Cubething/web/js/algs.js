@@ -15,7 +15,8 @@ const EXTRA=[
 ];
 /* ---------- build the library ---------- */
 const SETS=[];{
-  const all=[...ALG_SRC,...ALG_GEN,...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
+  const g3=typeof ALG_GEN3!='undefined'?ALG_GEN3:[],ids3=new Set(g3.map(s=>s.id));
+  const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN,...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[])],byId={};all.forEach(s=>byId[s.id]=s);
   for(const s of all.concat(EXTRA)){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
     else if(s.from=='OLL')set={...s,cases:Object.entries(OLL).map(([k,a])=>['OLL '+k,a])};
@@ -23,7 +24,7 @@ const SETS=[];{
     if(set.cases&&set.cases.length)SETS.push(set)}
 }
 const setsOf=ev=>SETS.filter(s=>s.ev==ev);
-const pzOf=s=>({ll:3,pll:3,f2l:3,ll2:2,pbl2:2,swap:3,cyc:3}[s.kind])||s.n||(s.ev=='333fm'||s.ev=='333oh'||s.ev=='333'?3:0);
+const pzOf=s=>({ll:3,pll:3,f2l:3,ll2:2,pbl2:2,eg:2,swap:3,cyc:3}[s.kind])||s.n||(s.ev=='333fm'||s.ev=='333oh'||s.ev=='333'?3:0);
 let prog=LS.get('cl.alg',{});const key=(s,c)=>s.id+'|'+c[0];
 const P=(s,c)=>prog[key(s,c)]||{s:0};
 function setP(s,c,v){prog[key(s,c)]=Object.assign(P(s,c),v);LS.set('cl.alg',prog)}
@@ -58,8 +59,8 @@ function f2lSVG(setup){// U face on top, F and R faces below it
 function diagram(s,alg){
   try{const n=pzOf(s);if(!n||s.kind=='text')return '';const su=setupOf(s,alg);
     if(s.kind=='f2l')return f2lSVG(su);
-    if(n<=3&&['ll','pll','ll2','pbl2'].includes(s.kind))return topSVG(n,su,s.kind=='ll'&&n==3&&s.id!='coll');
-    if(n>=4||s.kind=='swap'||s.kind=='cyc')return netSVG(n,su);
+    if(n<=3&&['ll','pll','ll2','pbl2'].includes(s.kind))return topSVG(n,su,s.kind=='ll'&&n==3&&!s.color&&s.id!='coll');
+    if(n>=4||s.kind=='swap'||s.kind=='cyc'||s.kind=='eg')return netSVG(n,su);
   }catch(e){}return ''}
 
 /* ---------- views ---------- */

@@ -11,6 +11,7 @@ function cnt(n,alg){return diff(n,alg).length}
 function check(kind,alg,n){
   n=n||({ll2:2,pbl2:2}[kind])||3;
   if(kind=='text')return '';
+  if(kind=='eg'){const g=C.netGrid(2,alg);return diff(2,alg).length?'':'does nothing'}
   if(kind=='minx'){const g=P.get('minx'),U=g.N.U,s=P.state('minx',alg);let bad=0,ll=0;g.st.forEach((x,i)=>{if(s[i]!=x.f){if(x.p[0]*U[0]+x.p[1]*U[1]+x.p[2]*U[2]>0.95)ll++;else bad++}});return bad?'breaks F2L':ll?'':'does nothing'}
   if(kind=='f2l'){const g=netGrid(3,alg);// cross + 3 of 4 slots relative to centres
     const D=g.D[1][1];if(![[0,1],[1,0],[1,2],[2,1]].every(([r,c])=>g.D[r][c]==D))return 'cross broken';
@@ -30,7 +31,7 @@ function check(kind,alg,n){
   if(kind=='swap'){if(cnt(n,alg+' '+alg)&&check('pll',alg))return 'not a swap';return ''}
   if(kind=='cyc'){if(d.length>(n>3?6:9))return 'not a 3-cycle ('+d.length+' stickers)';if(cnt(n,alg+' '+alg+' '+alg))return 'order is not 3';return ''}
   return 'unknown kind'}
-const GEN=require('../web/js/algs-gen.js');
+const GEN=require('../web/js/algs-gen.js').concat(require('../web/js/algs-gen3.js'));
 let bad=0;
 for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if(set.kind=='cyc4')set.kind='cyc';const cases=set.from?null:set.cases;if(!cases)continue;
   for(const [nm,alg] of cases){const r=check(set.kind,alg,set.n);if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
