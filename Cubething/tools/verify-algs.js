@@ -12,6 +12,7 @@ function cnt(n,alg){return diff(n,alg).length}
 function check(kind,alg,n){
   n=n||({ll2:2,pbl2:2}[kind])||3;
   if(kind=='text')return '';
+  if(kind=='fto'){const F=P.get('fto'),s=P.state('fto',alg),Um=P.algPerm('fto','U');let out=0,any=0;F.st.forEach((x,i)=>{if(s[i]!=x.f){any++;if(Um[i]==i)out++}});return !any?'does nothing':out?'moves pieces outside the U layer':''}
   if(kind=='sq1'){const s=SQ.apply(SQ.solved(),SQ.invert(alg)),e=s&&SQ.apply(s,alg);return !s||!e?'cannot slice':SQ.isSolved(e)?'':'does not solve'}
   if(kind=='cmll'){// only the top layer and the M slice may change
     const d=diff0(3,alg);if(!d.length)return 'does nothing';return d.every(([f,r,c])=>f=='U'||r==0&&f!='D'||(f=='F'||f=='B'||f=='D')&&c==1)?'':'breaks the blocks'}

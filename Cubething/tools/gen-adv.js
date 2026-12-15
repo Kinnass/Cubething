@@ -5,8 +5,9 @@
 //   Skewb  Sarah's Advanced (whole L2L)                             (breadth-first search, optimal)
 //   Pyraminx  full L4E                                              (breadth-first search, optimal)
 //   Square-1  Cubeshape, every shape                                (breadth-first search, fewest slices)
-// Run: node --max-old-space-size=8000 tools/gen-adv.js [section ...]  -> web/js/algs-gen7.js
-// With section names (teg cmll zbls par4 skewb pyram sq1) only those are redone; the rest is kept from the file.
+// Also: OH OLL/PLL, 6x6 parity, Megaminx PLL, FTO last layer, Clock formulas.
+// Run: node --max-old-space-size=12000 tools/gen-adv.js [section ...]  -> web/js/algs-gen7.js
+// With section names (teg cmll zbls par4 par6 skewb pyram sq1 minx mxpll oh fto clock) only those are redone; the rest is kept from the file.
 const fs=require('fs'),path=require('path');
 const C=require('../web/js/cube.js'),P=require('../web/js/puzzles.js'),SQ=require('../web/js/sq1.js'),K=require('./cubie.js');
 const OUT=path.join(__dirname,'../web/js/algs-gen7.js');
@@ -97,8 +98,7 @@ if(run('zbls')){
   put('zbls',ch);log('ZBLS',all.length,'in',order.length,'pairs')}
 
 /* ================= 4x4 OLL and PLL parity ================= */
-if(run('par4')){
-  const OLLP="2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2",PLLP="2R2 U2 2R2 Uw2 2R2 Uw2";
+if(run('par4')||run('par6')){
   // 3x3 OLL and PLL solutions by search (face turns only, so they act on 4x4 exactly as on the reduced cube)
   const oproj=s=>s.cp.map((p,i)=>p<4?'L'+s.co[i]:p+''+s.co[i]).join('')+'|'+s.ep.map((p,i)=>p<4?'L'+s.eo[i]:p.toString(16)+s.eo[i]).join('');
   const om=new Map();for(let a=0;a<81;a++){const co=[a%3,(a/3|0)%3,(a/9|0)%3,(a/27|0)%3];if((co[0]+co[1]+co[2]+co[3])%3)continue;for(let f=0;f<16;f++){const eo=[0,1,2,3].map(i=>(f>>i)&1);if(eo.reduce((x,y)=>x+y)%2)continue;
@@ -109,17 +109,21 @@ if(run('par4')){
   const pcases=[...pm.values()],psol=K.mitm(ENG,pcases,K.key,K.UP);log('PLLs',pcases.length,psol.filter(Boolean).length);
   // 4x4 cases: parity alg, an AUF, then a 3x3 OLL/PLL. Keep the shortest per 4x4 top-layer pattern.
   const AUF=['','U','U2',"U'"];
-  function build(par,sols,keyOf){const best=new Map();for(const so of [{alg:''},...sols.filter(Boolean)])for(const a of AUF){const alg=clean4((par+' '+a+' '+so.alg).trim());
-      const ks=[];for(const x of AUF)for(const y of AUF)ks.push(keyOf(C.netGrid(4,(x+' '+invAlg4(alg)+' '+y).trim())));const k=ks.sort()[0],l=len(alg),cur=best.get(k);if(!cur||l<cur.l)best.set(k,{alg,l})}
+  function build(n,par,sols,keyOf){const best=new Map();for(const so of [{alg:''},...sols.filter(Boolean)])for(const a of AUF){const alg=clean4((par+' '+a+' '+so.alg).trim());
+      const ks=[];for(const x of AUF)for(const y of AUF)ks.push(keyOf(C.netGrid(n,(x+' '+invAlg4(alg)+' '+y).trim())));const k=ks.sort()[0],l=len(alg),cur=best.get(k);if(!cur||l<cur.l)best.set(k,{alg,l})}
     return [...best.values()].sort((a,b)=>a.l-b.l)}
   const oKey=g=>g.U.flat().map(c=>c=='U'?1:0).join('')+[g.F[0],g.R[0],g.B[0],g.L[0]].map(r=>r.map(c=>c=='U'?1:0).join('')).join('');
   const pKey=g=>['F','R','B','L'].map(f=>g[f][0].join('')).join('|');
-  const O=build(OLLP,osol,oKey),Pp=build(PLLP,psol,pKey);
-  put('par4',[{ev:'444',id:'par4-oll',name:'OLL parity (all cases)',kind:'lln',n:4,group:'Parity: every case',gdesc:'Every last-layer case that has a parity: one alg per case instead of parity plus a 3x3 alg.',
-      desc:'Every orientation case with an odd number of flipped edges. Each alg is the pure dedge flip '+OLLP+' then a searched OLL.',cases:O.map((c,i)=>['OLL parity '+(i+1),c.alg])},
-    {ev:'444',id:'par4-pll',name:'PLL parity (all cases)',kind:'lln',n:4,group:'Parity: every case',gdesc:'',
-      desc:'Every permutation case with a dedge parity: '+PLLP+' then a searched PLL.',cases:Pp.map((c,i)=>['PLL parity '+(i+1),c.alg])}]);
-  log('4x4 OLL parity',O.length,'PLL parity',Pp.length)}
+  const OLLP=k=>"kR2 B2 U2 kL U2 kR' U2 kR U2 F2 kR F2 kL' B2 kR2".replace(/k/g,k),PLLP=(k,w)=>`${k}R2 U2 ${k}R2 ${w}2 ${k}R2 ${w}2`;
+  const G='Parity: every case',GD='Every last-layer case that has a parity: one alg per case instead of parity plus a 3x3 alg.';
+  for(const [n,ev,orbits] of [[4,'444',[[2,'Uw','']]],[6,'666',[[0,'3Uw','']]]]){if(!run('par'+n))continue;const sets=[];
+    for(const [k,w,tag] of orbits){// 6x6: both inner slices together (3Rw R'), so whole tredges flip or swap
+      const oa=n==6?"3Rw2 R2 B2 U2 3Lw L' U2 3Rw' R U2 3Rw R' U2 F2 3Rw R' F2 3Lw' L B2 3Rw2 R2":OLLP(k),pa=n==6?"3Rw2 R2 U2 3Rw2 R2 3Uw2 3Rw2 R2 3Uw2":PLLP(k,w);
+      const O=build(n,oa,osol,oKey),Pp=build(n,pa,psol,pKey),id='';
+      sets.push({ev,id:'par'+n+'-oll'+id,name:'OLL parity'+tag,kind:'lln',n,group:G,gdesc:GD,desc:'Every orientation case with an odd number of flipped '+(n==4?'edges':'tredges')+'. Each alg is the pure flip '+oa+' then a searched OLL.',cases:O.map((c,i)=>['OLL parity '+(i+1),c.alg])},
+        {ev,id:'par'+n+'-pll'+id,name:'PLL parity'+tag,kind:'lln',n,group:G,gdesc:GD,desc:'Every permutation case with a parity'+''+': '+pa+' then a searched PLL.',cases:Pp.map((c,i)=>['PLL parity '+(i+1),c.alg])});
+      log(n+'x'+n+' orbit',k,'OLL parity',O.length,'PLL parity',Pp.length)}
+    put('par'+n,sets)}}
 function clean4(alg){const base=m=>m.replace(/['2]+$/,''),q=x=>x.endsWith('2')?2:x.endsWith("'")?3:1,o=[];
   for(const m of alg.split(' ').filter(Boolean)){if(o.length&&base(o[o.length-1])==base(m)){const t=(q(o.pop())+q(m))%4;if(t)o.push(base(m)+['','',"2","'"][t])}else o.push(m)}return o.join(' ')}
 function invAlg4(a){return a.split(' ').filter(Boolean).reverse().map(invM).join(' ')}
@@ -222,6 +226,162 @@ if(run('minx')){
     gdesc:'Every megaminx last-layer orientation case in one look (1-look OLL). Computer search over R, U and F.',desc:'Orient the whole last layer in one alg. Cases with more edges already oriented come first. Computer search, shortest <R,U,F> algs.',
     cases:L.slice(k*chunk,(k+1)*chunk).map((c,i)=>['OLL '+(k*chunk+i+1),c.alg])});
   put('minx',sets);log('minx OLL',L.length)}
+
+/* ================= OH: full OLL and PLL, one-handed friendly (R U first, then F and D) ================= */
+if(run('oh')){
+  const ohScore=a=>len(a)*10+(a.match(/F/g)||[]).length*12+(a.match(/D/g)||[]).length*8+(a.match(/[LB]/g)||[]).length*40;
+  const OHE=[{faces:['R','U'],d1:9,d2:9},{faces:['R','U','F'],d1:7,d2:7},{faces:['R','U','D'],d1:6,d2:6},{faces:['R','U','F','D'],d1:5,d2:5},{faces:['R','U','F'],d1:7,d2:9},{faces:['R','U','F','L','D'],d1:5,d2:6}];
+  function solveAll(cases,proj,goals){const best=cases.map(()=>null);
+    for(const E of OHE){const todo=cases.map((c,i)=>i).filter(i=>E.d2<9||!best[i]);if(!todo.length)continue;
+      const r=K.mitm([E],todo.map(i=>cases[i]),proj,goals);
+      todo.forEach((ci,j)=>{const x=r[j];if(x&&(!best[ci]||ohScore(x.alg)<ohScore(best[ci].alg)))best[ci]={alg:x.alg,len:x.len}})}
+    return best}
+  const AUF=['','U','U2',"U'"];
+  const oPat=alg=>AUF.map(a=>{const g=C.netGrid(3,(alg+' '+a).trim());return g.U.flat().map(c=>c=='U'?1:0).join('')+[g.F[0],g.R[0],g.B[0],g.L[0]].map(r=>r.map(c=>c=='U'?1:0).join('')).join('')}).sort()[0];
+  const pPat=alg=>{const ks=[];for(const a of AUF)for(const b of AUF){const g=C.netGrid(3,(a+' '+alg+' '+b).trim());if(g.U.flat().some(c=>c!='U'))return null;
+    // relative colours: each side's top row as offsets from its centre
+    const F='FRBL';ks.push(F.split('').map(f=>g[f][0].map(c=>(F.indexOf(c)-F.indexOf(f)+4)%4).join('')).join('|'))}return ks.sort()[0]};
+  const oName=new Map(Object.entries(C.OLL).map(([k,a])=>[oPat(C.invert?C.invert(a):invAlg(a)),k]));
+  const pName=new Map(Object.entries(C.PLL).map(([k,a])=>[pPat(C.invert?C.invert(a):invAlg(a)),k]));
+  // OLL cases
+  const oproj=s=>s.cp.map((p,i)=>p<4?'L'+s.co[i]:p+''+s.co[i]).join('')+'|'+s.ep.map((p,i)=>p<4?'L'+s.eo[i]:p.toString(16)+s.eo[i]).join('');
+  const om=new Map();for(let a=0;a<81;a++){const co=[a%3,(a/3|0)%3,(a/9|0)%3,(a/27|0)%3];if((co[0]+co[1]+co[2]+co[3])%3)continue;for(let f=0;f<16;f++){const eo=[0,1,2,3].map(i=>(f>>i)&1);if(eo.reduce((x,y)=>x+y)%2)continue;
+    const s=K.ID();s.co=co.concat([0,0,0,0]);s.eo=eo.concat([0,0,0,0,0,0,0,0]);const k=K.UP.map(u=>oproj(K.mul(K.mul(u,s),u))).sort()[0];if(k==oproj(K.ID()))continue;if(!om.has(k))om.set(k,{s})}}
+  const oc=[...om.values()],os=solveAll(oc,oproj,[K.ID()]);
+  const OL=oc.map((c,i)=>({alg:os[i].alg,nm:oName.get(oPat(invAlg(os[i].alg)))})).sort((a,b)=>(+a.nm||99)-(+b.nm||99));
+  log('OH OLL',OL.length,'named',OL.filter(x=>x.nm).length);
+  const pm=new Map();for(const cp of K.perms4)for(const ep of K.perms4){if(K.parity(cp)!=K.parity(ep))continue;const s=K.ID();s.cp=cp.concat([4,5,6,7]);s.ep=ep.concat([4,5,6,7,8,9,10,11]);
+    const k=K.classKey(s);if(k==K.classKey(K.ID()))continue;if(!pm.has(k))pm.set(k,{s})}
+  const pc=[...pm.values()],ps=solveAll(pc,K.key,K.UP);
+  const PO=Object.keys(C.PLL);const PL=pc.map((c,i)=>({alg:ps[i].alg,nm:pName.get(pPat(invAlg(ps[i].alg)))})).sort((a,b)=>PO.indexOf(a.nm)-PO.indexOf(b.nm));
+  log('OH PLL',PL.length,'named',PL.filter(x=>x.nm).length);
+  put('oh',[{ev:'333oh',id:'oh-oll',name:'OH OLL (all 57)',kind:'ll',desc:'Every OLL with one-handed algs: R and U first, then F and D; no L or B where it can be avoided. Computer search.',cases:OL.map(x=>[x.nm?'OLL '+x.nm:'OLL',x.alg])},
+    {ev:'333oh',id:'oh-pll2',name:'OH PLL (all 21)',kind:'pll',desc:'Every PLL with one-handed algs: R and U first, then F and D. Computer search.',cases:PL.map(x=>[x.nm?x.nm+' perm':'PLL',x.alg])}])}
+
+/* ================= Megaminx: full PLL ================= */
+// 1) collect last-layer-only algs: two <R,U,F> sequences that agree on everything but the last layer combine into one (up to 15 moves)
+// 2) every PLL class not reached that way gets the shortest join of two of them with a U turn between
+if(run('mxpll')){
+  const G=P.get('minx');
+  const SUF=[['',1],['2',2],["2'",3],["'",4]],invMx=m=>m.endsWith("2'")?m.slice(0,-1):m.endsWith('2')?m+"'":m.endsWith("'")?m.slice(0,-1):m+"'",invA=a=>a.split(' ').filter(Boolean).reverse().map(invMx).join(' ');
+  const Q={'':1,'2':2,"2'":3,"'":4},cleanMx=alg=>{const o=[];for(const m of alg.split(' ').filter(Boolean)){const f=m.replace(/[2']+$/,''),q=Q[m.slice(f.length)];
+    if(o.length&&o[o.length-1][0]==f){const t=(o.pop()[1]+q)%5;if(t)o.push([f,t])}else o.push([f,q])}return o.map(([f,q])=>f+['','',"2","2'","'"][q]).join(' ')};
+  const pw=(p,q)=>{let r=p.map((_,i)=>i);for(let i=0;i<q;i++)r=compose(r,p);return r};
+  const MV=[];for(const f of ['R','U','F'])for(const [x,q] of SUF)MV.push([f+x,Int16Array.from(pw(G.M[f],q)),f]);const MP={};MV.forEach(([n,m])=>MP[n]=m);
+  const moved=new Set();for(const [,m] of MV)m.forEach((v,i)=>{if(v!=i)moved.add(i)});
+  const pieces={};G.st.forEach((s,i)=>{if(!s.k.startsWith('c'))(pieces[s.k]=pieces[s.k]||[]).push(i)});
+  const LLk=Object.keys(pieces).filter(k=>pieces[k].some(i=>G.st[i].f=='U'));
+  const F2L=Object.keys(pieces).filter(k=>!LLk.includes(k)&&pieces[k].some(i=>moved.has(i))).map(k=>pieces[k][0]);
+  const UST=[...G.st.keys()].filter(i=>G.st[i].f=='U'&&!G.st[i].k.startsWith('c'));
+  const TR=F2L.concat(UST),NT=TR.length,NF=F2L.length;
+  const mv=(s,m)=>{const r=new Int16Array(NT);for(let i=0;i<NT;i++)r[i]=m[s[i]];return r};
+  const proj=s=>{let k='';for(let i=0;i<NF;i++)k+=s[i]+',';const u=Array.from(s.subarray(NF)).sort((a,b)=>a-b);return k+u.join(',')};
+  const ID=Int16Array.from(TR),runA=alg=>{let s=ID;for(const m of alg.split(' ').filter(Boolean))s=mv(s,MP[m]);return s};
+  const uIdx=new Map(UST.map((u,i)=>[u,i]));
+  // sigma[i] = index of the U sticker whose spot U-sticker i ends on
+  const sigOf=s=>Array.from(s.subarray(NF),p=>uIdx.get(p));
+  const Uq=[0,1,2,3,4].map(q=>UST.map(u=>uIdx.get(pw(G.M.U,q)[u])));
+  const cmp=(a,b)=>a.map(x=>b[x]);// a then b
+  const ckey=sg=>{let best=null;for(const A of Uq)for(const B of Uq){const k=cmp(cmp(A,sg),B).join(',');if(best==null||k<best)best=k}return best};
+  const idKey=ckey(UST.map((_,i)=>i));
+  const found=new Map();// class -> {alg,len,sg}
+  const consider=alg=>{alg=cleanMx(alg);if(!alg)return;const s=runA(alg);if(proj(s)!=proj(ID))return;const sg=sigOf(s),k=ckey(sg);if(k==idKey)return;const l=len(alg),cur=found.get(k);if(!cur||l<cur.len)found.set(k,{alg,len:l,sg})};
+  function seqs(d,cb){const rec=(s,alg,lf,dd)=>{cb(s,alg);if(!dd)return;for(const [nm,m,f] of MV){if(f===lf)continue;rec(mv(s,m),alg?alg+' '+nm:nm,f,dd-1)}};rec(ID,'',null,d)}
+  const T=new Map();seqs(7,(s,alg)=>{const k=proj(s),o=T.get(k);if(o==null)T.set(k,alg);else consider(alg+' '+invA(o))});
+  log('mxpll table',T.size,'classes',found.size);
+  // all PLL classes: corner and edge permutations, both even
+  const all=new Set();{const ci=UST.map((u,i)=>i).filter(i=>G.st[UST[i]].k.startsWith('k')),ei=UST.map((u,i)=>i).filter(i=>!G.st[UST[i]].k.startsWith('k'));
+    const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).map(p=>[x].concat(p)));
+    const par=p=>{let c=0;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)if(p[i]>p[j])c++;return c%2};
+    const CP=perms([0,1,2,3,4]).filter(p=>!par(p)),EP=CP;
+    for(const a of CP)for(const b of EP){const sg=new Array(10);a.forEach((x,i)=>sg[ci[i]]=ci[x]);b.forEach((x,i)=>sg[ei[i]]=ei[x]);const k=ckey(sg);if(k!=idKey)all.add(k)}}
+  log('mxpll classes total',all.size);
+  if(found.size<all.size){T.clear();// one more move on one side: 8 + 7
+    const T7=new Map();seqs(7,(s,alg)=>{const k=proj(s);if(!T7.has(k))T7.set(k,alg)});
+    seqs(8,(s,alg)=>{if(alg.split(' ').length<8)return;const o=T7.get(proj(s));if(o!=null)consider(alg+' '+invA(o))});log('mxpll after 8+7',found.size)}
+  // joins of two algs with a U turn between
+  const base=[...found.values()];const Ualg=['','U','U2',"U2'","U'"];
+  for(let round=0;round<2&&found.size<all.size;round++){const cur=[...found.values()];
+    for(const a of cur)for(const b of base)for(let q=0;q<5;q++){const sg=cmp(cmp(a.sg,Uq[q]),b.sg),k=ckey(sg);if(k==idKey||!all.has(k))continue;const l=a.len+b.len+(q?1:0),c=found.get(k);
+      if(!c||l<c.len)found.set(k,{alg:null,parts:[a,q,b],len:l,sg})}
+    for(const [k,v] of found)if(!v.alg){const [a,q,b]=v.parts;v.alg=cleanMx(a.alg+' '+Ualg[q]+' '+b.alg);v.len=len(v.alg)}
+    log('mxpll after joins',found.size,'/',all.size)}
+  for(const [k,v] of found)if(!all.has(k))found.delete(k);
+  const L=[...found.values()].filter(v=>{const s=runA(v.alg);return proj(s)==proj(ID)}).sort((a,b)=>a.len-b.len);
+  if(L.length<all.size)log('mxpll MISSING',all.size-L.length);
+  const chunk=Math.ceil(L.length/3),sets=[];for(let k=0;k*chunk<L.length;k++)sets.push({ev:'minx',id:'mxpll-'+(k+1),name:'PLL: cases '+(k*chunk+1)+'–'+Math.min(L.length,(k+1)*chunk),kind:'minx',group:'Megaminx PLL',
+    gdesc:'Every megaminx last-layer permutation case in one look (1-look PLL). Computer search over R, U and F; shortest first.',desc:'Permute the whole last layer in one alg. Up to 15 moves the algs are found directly; longer cases join two of those with a U turn between.',
+    cases:L.slice(k*chunk,(k+1)*chunk).map((c,i)=>['PLL '+(k*chunk+i+1),c.alg])});
+  put('mxpll',sets);log('minx PLL',L.length,'max',Math.max(...L.map(x=>x.len)))}
+
+/* ================= FTO: last layer in one look ================= */
+// Everything solved except the pieces one U turn moves (3 corners, 3 edges, 9 centres).
+// 1) pure last-layer algs: two sequences of up to 6 moves that agree outside the layer combine into one alg (up to 12 moves)
+// 2) every reachable layer state gets its shortest product of those algs and U turns (so every case is covered)
+if(run('fto')){
+  const F=P.get('fto'),st=F.st,N=st.length;
+  const MV=[];for(const f of F.axes)for(const x of ['',"'"])MV.push([f+x,Int8Array.from(P.algPerm('fto',f+x)),f]);
+  const Um=P.algPerm('fto','U'),L=new Set(st.map((s,i)=>Um[i]!=i?i:-1).filter(i=>i>=0));
+  const cmp=(a,b)=>{const r=new Int8Array(N);for(let i=0;i<N;i++)r[i]=b[a[i]];return r};
+  const inv=m=>m.endsWith("'")?m.slice(0,-1):m+"'";
+  const clean=alg=>{const o=[];for(const m of alg){const f=m.replace("'",''),q=m.endsWith("'")?2:1;if(o.length&&o[o.length-1][0]==f){o[o.length-1][1]=(o[o.length-1][1]+q)%3;if(!o[o.length-1][1])o.pop()}else o.push([f,q])}return o.map(([f,q])=>q==1?f:f+"'")};
+  const out_=[...Array(N).keys()].filter(i=>!L.has(i));
+  const buckets=new Map(),pures=new Map();
+  const add=(seq,p)=>{const k=out_.map(i=>p[i]).join(',');const o=buckets.get(k);if(!o){buckets.set(k,seq);return}
+    const a=clean(seq.concat(o.slice().reverse().map(inv)));if(!a.length)return;const g=Int8Array.from(P.algPerm('fto',a.join(' ')));const ck=g.join();const c=pures.get(ck);if(!c||c.a.length>a.length)pures.set(ck,{a,g})};
+  let fr=[[[],Int8Array.from({length:N},(_,i)=>i)]];add([],fr[0][1]);
+  for(let d=1;d<=6;d++){const nf=[];for(const [s,p] of fr)for(const [m,mp,f] of MV){const l=s[s.length-1];if(l&&l.replace("'",'')==f)continue;const q=cmp(p,mp),e=[s.concat(m),q];if(d<6)nf.push(e);add(e[0],q)}fr=nf}
+  buckets.clear();log('fto pure algs',pures.size);
+  const col=p=>{const r=new Array(N);for(let i=0;i<N;i++)r[p[i]]=st[i].f;return r.join(',')};
+  const gens=[['U',Int8Array.from(Um)],["U'",Int8Array.from(P.algPerm('fto',"U'"))],...[...pures.values()].map(x=>[x.a.join(' '),x.g])];
+  // shortest product reaching each layer state (Dijkstra by move count); the state's alg is the inverse of that path
+  const id=Int8Array.from({length:N},(_,i)=>i),dist=new Map([[col(id),{p:id,path:[],l:0}]]);let changed=true;
+  while(changed){changed=false;for(const [k,v] of [...dist])for(const [n,g] of gens){const r=cmp(v.p,g),kk=col(r),l=v.l+n.split(' ').length,c=dist.get(kk);
+      if(!c||l<c.l){dist.set(kk,{p:r,path:v.path.concat(n),l});changed=true}}}
+  log('fto layer states',dist.size);
+  const Upre=['','U',"U'"].map(a=>a?Int8Array.from(P.algPerm('fto',a)):id);
+  const ckey=p=>{let b=null;for(const A of Upre)for(const B of Upre){const k=col(cmp(cmp(A,p),B));if(b==null||k<b)b=k}return b};
+  const classes=new Map(),k0=ckey(id),Uname=['','U',"U'"],Uinv=['',"U'",'U'];
+  const wrong=p=>{const cc=col(p).split(','),bad={k:0,e:0,c:0};for(let i=0;i<N;i++)if(cc[i]!=st[i].f)bad[st[i].k]++;return bad};
+  for(const [k,v] of dist){const ck=ckey(v.p);if(ck==k0)continue;const A=v.path.join(' ').split(' ').reverse().map(inv);
+    // show the case turned so that as little as possible looks unsolved: state U^a X U^b is solved by U^-b, alg, U^-a
+    let best=null;for(let a=0;a<3;a++)for(let b=0;b<3;b++){const Y=cmp(cmp(Upre[a],v.p),Upre[b]),w=wrong(Y),n=w.k+w.e+w.c;
+      const alg=clean([Uinv[b],...A,Uinv[a]].filter(Boolean)).join(' ');if(!best||n<best.n||n==best.n&&len(alg)<best.len)best={n,w,alg,len:len(alg)}}
+    const c=classes.get(ck);if(!c||best.len<c.len||best.len==c.len&&best.n<c.n)classes.set(ck,{alg:best.alg,len:best.len,n:best.n,type:best.w.k||best.w.e?(best.w.c?'mixed':'ce'):'ctr'})}
+  const all=[...classes.values()].sort((a,b)=>a.len-b.len);log('fto cases',all.length,all.filter(x=>x.type=='ce').length,all.filter(x=>x.type=='ctr').length,'max',Math.max(...all.map(x=>x.len)));
+  const parts=[['ctr','Centres only','The corners and edges of the layer are solved; only centres move.'],['ce','Corners & edges','The layer centres are solved; corners and edges are not.'],['mixed','Everything','Corners, edges and centres all need solving.']];
+  const sets=[];for(const [t,nm,d] of parts){const Lx=all.filter(x=>x.type==t);const ch=Math.ceil(Lx.length/Math.ceil(Lx.length/90));
+    for(let k=0;k*ch<Lx.length;k++)sets.push({ev:'fto',id:'ftoll-'+t+(k+1),name:nm+(Lx.length>ch?' '+(k+1):''),kind:'fto',group:'FTO last layer',
+      gdesc:'Everything solved except the pieces one U turn moves (3 corners, 3 edges, 9 centres): every case, one alg each.',
+      desc:d+' Every case. Computer search: algs up to 12 moves found directly, longer ones are the shortest join of those.',
+      cases:Lx.slice(k*ch,(k+1)*ch).map((x,i)=>[nm.split(' ')[0]+' '+(k*ch+i+1),x.alg])})}
+  put('fto',sets)}
+
+/* ================= Clock: a formula for every move ================= */
+// Solve in a fixed pin order; each move's amount is a short sum of the dials you can see at that moment.
+if(run('clock')){
+  const CK=require('../web/js/clock.js');
+  const ORDER=['U','R','D','L','ALL','y2','UR','DR','DL','UL','U','R','D','L','ALL'];
+  const NM=['UL','U','UR','L','C','R','DL','D','DR'],PIN={U:'UL+UR',R:'UR+DR',D:'DL+DR',L:'UL+DL',ALL:'all four',UR:'UR',DR:'DR',DL:'DL',UL:'UL'};
+  const tok=(m,a)=>m=='y2'?'y2':m+Math.abs(a)+(a>=0?'+':'-');
+  const S=[];for(let k=0;k<200;k++){const x=ORDER.map(m=>m=='y2'?0:Math.floor(Math.random()*12)-5);S.push({x,scr:ORDER.map((m,i)=>tok(m,x[i])).join(' ')})}
+  const cases=[],FM=[];let step=0;
+  for(let m=0;m<ORDER.length;m++){if(ORDER[m]=='y2'){cases.push([++step+'. Flip','Turn the clock over (y2). From here on, "front" is the side you now look at.']);continue}
+    const data=S.map(({x,scr})=>{const pre=ORDER.slice(0,m).map((mm,i)=>tok(mm,-x[i])).join(' ');const st=CK.apply(CK.solved(),(scr+' y2 '+pre).trim());return {d:st.f.concat(st.b),a:((-x[m])%12+12)%12}});
+    let best=null;
+    outer:for(let sz=1;sz<=4;sz++){const rec=(st0,arr)=>{if(best)return;if(arr.length==sz){if(data.every(({d,a})=>((arr.reduce((s,[j,w])=>s+w*d[j],0))%12+12)%12==a))best=arr;return}
+        for(let j=st0;j<18;j++)for(const w of [1,-1])rec(j+1,arr.concat([[j,w]]))};rec(0,[]);if(best)break}
+    if(!best)throw new Error('clock: no formula for step '+m);FM[m]=best;
+    const pos=best.filter(([,w])=>w>0).map(([j])=>(j<9?NM[j]:'back '+NM[j-9])),neg=best.filter(([,w])=>w<0).map(([j])=>(j<9?NM[j]:'back '+NM[j-9]));
+    const f=pos.length?pos.join(' + ')+(neg.length?' − '+neg.join(' − '):''):'−'+neg.join(' − ');
+    const what=best.length==2&&pos.length==1?` (this makes ${neg[0]} show the same time as ${pos[0]})`:best.length==1&&neg.length==1?` (this sets ${neg[0]} to 12)`:'';
+    cases.push([++step+'. '+ORDER[m]+' — pins '+PIN[ORDER[m]]+' up',`Turn the front ${f} hours clockwise${what}.`])}
+  // check: the formulas solve random states
+  for(let k=0;k<500;k++){const x=ORDER.map(m=>m=='y2'?0:Math.floor(Math.random()*12));let st=CK.apply(CK.solved(),ORDER.map((m,i)=>tok(m,x[i])).join(' ')+' y2');
+    ORDER.forEach((mm,i)=>{if(mm=='y2'){st=CK.apply(st,'y2');return}const d=st.f.concat(st.b),a=((FM[i].reduce((s,[j,w])=>s+w*d[j],0))%12+12)%12;st=CK.apply(st,tok(mm,a))});
+    if(!CK.isSolved(st))throw new Error('clock formula check failed')}
+  cases.unshift(['How to read this','Dial names are as you look at a side: UL U UR / L C R / DL D DR, and "back X" is a dial on the other side. A dial\'s value is the hour it shows, with 12 counting as 0. Work out each turn from the dials at that moment, modulo 12 (−3 is 9 clockwise).']);
+  put('clock',[{ev:'clock',id:'clock-formula',name:'Formula solve (every move)',kind:'text',desc:'A complete solve in 14 moves: for every pin setting, the exact number of hours to turn, read off the dials. Found and checked by computer.',cases}]);log('clock formulas',cases.length)}
 
 out=out.filter(s=>s.cases&&s.cases.length);
 fs.writeFileSync(OUT,'/* generated by tools/gen-adv.js — do not edit */\nvar ALG_GEN7='+JSON.stringify(out)+';\nif(typeof module!=\'undefined\')module.exports=ALG_GEN7;\n');
