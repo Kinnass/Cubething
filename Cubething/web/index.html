@@ -305,8 +305,11 @@ body.focus .topbar #algBtn{visibility:hidden;opacity:0}
 .fmK .w2{grid-column:span 2;font-family:var(--sans);font-size:16px;background:var(--card2)}
 .fmK .w3{grid-column:span 3}
 /* streak & daily scramble */
-.scrbar #todayBtn{width:auto;min-width:38px;padding:0 8px;gap:3px;display:inline-flex;align-items:center;font-weight:700;font-size:14px}
+#pzBtn{flex:none}#sesBtn{min-width:0;flex:1 1 auto}
+#todayBtn{margin-left:auto;flex:none;display:flex;align-items:center;gap:3px;padding:0 10px;font-weight:700;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
+#todayBtn svg{width:19px;height:19px}#todayBtn+#algBtn{margin-left:0}
 #todayBtn.lit{color:#ff8a1f}#todayBtn.lit svg{fill:#ff8a1f}
+body.focus .topbar #todayBtn{visibility:hidden;opacity:0}
 .stk .flame{width:46px;height:46px;border-radius:14px;background:var(--card2);display:grid;place-items:center;color:var(--mut)}
 .stk .flame svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8}
 .stk .flame.lit{background:rgba(255,138,31,.16);color:#ff8a1f}.stk .flame.lit svg{fill:#ff8a1f}
@@ -315,16 +318,13 @@ body.focus .topbar #algBtn{visibility:hidden;opacity:0}
 .wk.on i{background:rgba(255,138,31,.18)}.wk i svg{width:18px;height:18px;fill:#ff8a1f}
 .wk.now i{box-shadow:0 0 0 2px #ff8a1f}.wk span{font-size:12px;color:var(--mut)}.wk.now span{color:#ff8a1f;font-weight:700}
 .cdn{display:flex;align-items:center;gap:3px;font-family:var(--mono)}.cdn b{background:var(--card2);border-radius:8px;padding:4px 6px;font-size:20px}.cdn span{color:var(--mut)}
-/* solve recording */
-#cam{position:absolute;top:4px;right:2px;width:78px;height:104px;border-radius:14px;overflow:hidden;background:#000;pointer-events:none;z-index:2;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#cam.back video{transform:none}
-#camMsg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:10px;text-align:center;padding:6px}
-#camMsg:empty{display:none}
-#cam i{position:absolute;top:7px;left:7px;width:9px;height:9px;border-radius:50%;background:#ff3b30;opacity:0}
-#cam.rec i{opacity:1;animation:recb 1s infinite}
-@keyframes recb{50%{opacity:.25}}
-body.focus #cam{top:calc(env(safe-area-inset-top) + 12px);right:12px}
+.mgraph{width:100%;height:96px;display:block;margin-top:8px;border-radius:12px;background:var(--card2);color:var(--mut);cursor:pointer}
+.anv{width:100%;max-height:46vh;border-radius:14px;background:#000;display:block;object-fit:contain}
+.anst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.anst>div{background:var(--card2);border-radius:12px;padding:10px}
+.anst b{display:block;font-family:var(--mono);font-size:19px;margin-top:2px}.anst small{color:var(--mut);font-size:11.5px}
+.pzl{display:flex;flex-wrap:wrap;gap:6px}.pzl .chip{font-family:var(--mono);font-size:13px}
+.tips{margin:4px 0 0;padding-left:20px;color:var(--mut);line-height:1.7}
+.prog{height:10px;border-radius:6px;background:var(--card2);overflow:hidden;margin:18px 0 8px}.prog i{display:block;height:100%;width:0;background:var(--acg);transition:width .2s}
 .vid video{width:100%;max-height:50vh;object-fit:contain;border-radius:14px;background:#000;display:block}
 </style>
 </head>
@@ -337,6 +337,7 @@ body.focus #cam{top:calc(env(safe-area-inset-top) + 12px);right:12px}
       <button id="sesBtn" aria-label="Sessions"><svg viewBox="0 0 24 24" class="ico"><rect x="7" y="7" width="13" height="13" rx="2.5"/><path d="M4 15.5V6.5A2.5 2.5 0 0 1 6.5 4h9"/></svg><span id="sesName">Session</span></button>
       <button id="pzBtn" aria-label="Puzzle and scramble type"><span id="pzName">3x3</span><svg viewBox="0 0 24 24" class="ico"><path d="m7 10 5-5 5 5M7 14l5 5 5-5"/></svg></button>
     </header>
+      <button id="todayBtn" class="tbar" aria-label="Streak and daily scramble"></button>
       <button id="algBtn" class="algb tbar" aria-label="Learn and drill algorithms"><svg viewBox="0 0 24 24" class="ico"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg><span>Algs</span></button>
     </div>
     <div id="banner" hidden style="margin-top:8px"><div class="row card" style="padding:10px 14px"><b style="flex:1">Timer only: nothing is saved</b><button id="exitTO" class="btn sm">Exit</button></div></div>
@@ -346,10 +347,8 @@ body.focus #cam{top:calc(env(safe-area-inset-top) + 12px);right:12px}
       <button id="prevScr" class="ibtn" aria-label="Previous scramble"><svg viewBox="0 0 24 24" class="ico"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button id="copyScr" class="ibtn" aria-label="Copy scramble"><svg viewBox="0 0 24 24" class="ico"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
       <button id="editScr" class="ibtn" aria-label="Type your own scramble"><svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button>
-      <button id="todayBtn" class="ibtn" aria-label="Streak and daily scramble"></button>
     </div>
     <div id="tz">
-      <div id="cam" hidden><video id="camV" muted playsinline autoplay></video><div id="camMsg"></div><i></i></div>
       <div id="time">0.000</div>
       <div id="sub"></div>
       <div id="typeBox" hidden><input id="typeIn" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Type a time"><button id="typeOk" class="btn pri">Add</button></div>

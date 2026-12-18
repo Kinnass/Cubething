@@ -16,11 +16,8 @@ import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowManager;
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -42,9 +39,6 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int FILE_REQ = 42;
-    private static final int CAM_REQ = 43;
-    /** A camera request from the page, waiting for the Android permission answer. */
-    private PermissionRequest pendingCam;
     /** A video being written to the phone in parts (saveFile for big files). */
     private OutputStream vidOut;
     private Uri vidUri;
@@ -91,29 +85,14 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public void onPermissionRequest(PermissionRequest request) {
-                runOnUiThread(() -> {
-                    boolean cam = false;
-                    for (String r : request.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) cam = true;
-                    if (!cam) { request.deny(); return; }
-                    String[] res = new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE};
-                    if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(res);
-                    } else {
-                        if (pendingCam != null) pendingCam.deny();
-                        pendingCam = request;
-                        requestPermissions(new String[]{Manifest.permission.CAMERA}, CAM_REQ);
-                    }
-                });
-            }
-
-            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
                     Intent i = params.createIntent();
-                    i.setType("*/*");
+                    boolean video = false;
+                    for (String t : params.getAcceptTypes()) if (t != null && t.startsWith("video")) video = true;
+                    i.setType(video ? "video/*" : "*/*");
                     startActivityForResult(i, FILE_REQ);
                 } catch (Exception e) {
                     fileCallback = null;
@@ -184,18 +163,6 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        if (requestCode == CAM_REQ && pendingCam != null) {
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
-                pendingCam.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            else pendingCam.deny();
-            pendingCam = null;
-            return;
-        }
-        super.onRequestPermissionsResult(requestCode, permissions, results);
     }
 
     @Override

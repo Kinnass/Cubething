@@ -91,7 +91,6 @@ const DEF={theme:'system',accent:0,acc1:'#3d6cff',acc2:'#5aa9ff',grad:true,
   bgMode:'none',bgColor:'#16181f',bgG1:'#0f2027',bgG2:'#2c5364',bgAng:160,bgDim:.25,bgBlur:0,bgText:'auto',
   insp:false,inspSec:15,inspDown:true,inspAlert:'voice',cancel:true,hold:.3,input:'timer',update:'realtime',prec:3,hideUI:true,haptic:true,awake:true,
   tcol:'auto',tcolC:'#ffffff',tsize:1,ssize:1,scrFont:'mono',draw:true,showStats:true,showAfter:true,confirmDel:true,
-  rec:false,recPrev:true,recCam:'front',recQ:'mid',recKeep:'50',
   cardAvgs:'ao5 ao12 ao100',statAvgs:'mo3 ao5 ao12 ao25 ao50 ao100 ao1000',markBW:true,
   cur:null};
 let state=LS.get('cl.state',null);
@@ -111,7 +110,7 @@ function saveUI(){LS.set('cl.ui',ui)}
 let bulkQ=null;
 function op(k,id,d){if(!DB_ON)return;if(bulkQ){bulkQ.push({k,id,d:d==null?null:JSON.parse(JSON.stringify(d))});return}queue=queue.filter(o=>!(o.k==k&&o.id==id));queue.push({k,id,d:d==null?null:JSON.parse(JSON.stringify(d))});LS.set('cl.q',queue);flush()}
 let cfgT=0;
-function setCfg(k,v){S[k]=v;saveLocal();applyTheme();if(k=='recCam')camClose();if(k=='recKeep')vidPrune();clearTimeout(cfgT);cfgT=setTimeout(()=>op('cfg','main',S),700)}
+function setCfg(k,v){S[k]=v;saveLocal();applyTheme();clearTimeout(cfgT);cfgT=setTimeout(()=>op('cfg','main',S),700)}
 function putSolve(s){const i=state.solves.findIndex(x=>x.id==s.id);if(i<0)state.solves.push(s);else state.solves[i]=s;saveLocal();op('v',s.id,strip(s))}
 function delSolves(ids){const set=new Set(ids);const hadV=state.solves.some(s=>s.vid&&set.has(s.id));state.solves=state.solves.filter(s=>!set.has(s.id));saveLocal();for(const id of ids)op('v',id,null);if(hadV)setTimeout(vidPrune,300)}
 function putSession(s){const i=state.sessions.findIndex(x=>x.id==s.id);if(i<0)state.sessions.push(s);else state.sessions[i]=s;saveLocal();op('s',s.id,strip(s))}
@@ -318,7 +317,7 @@ function down(){
     if(T.splits.length<ph){buzz();subEl.textContent=`${esc((s.pn||[])[T.splits.length]||'Phase '+(T.splits.length+1))} · ${T.splits.length+1}/${ph}`;return}
     stop(Math.round(e));return;
   }
-  if(T.st=='idle'){camStart();if(useInsp()){T.st='arm';return}hold('run');return}
+  if(T.st=='idle'){if(useInsp()){T.st='arm';return}hold('run');return}
   if(T.st=='inspect'){hold('runI');return}
 }
 function hold(next){
@@ -328,7 +327,7 @@ function hold(next){
 }
 function up(){
   if(T.st=='arm'){startInsp();return}
-  if(T.st=='hold'){clearTimeout(T.hold);tEl.classList.remove('red');if(T.next=='runI'){T.st='inspect';tEl.classList.add('insp')}else{T.st='idle';camCancel();renderTimer()}return}
+  if(T.st=='hold'){clearTimeout(T.hold);tEl.classList.remove('red');if(T.next=='runI'){T.st='inspect';tEl.classList.add('insp')}else{T.st='idle';renderTimer()}return}
   if(T.st=='ready'){start();return}
 }
 function startInsp(){T.st='inspect';T.i0=performance.now();T.al={};tEl.classList.add('insp');tEl.textContent=inspText(0);subEl.textContent='Inspection';$('#cancelInsp').hidden=!S.cancel;focus(true);requestAnimationFrame(loop)}
@@ -337,13 +336,12 @@ function start(){
   T.st='running';T.t0=performance.now();T.splits=[];T.i0=0;tEl.classList.remove('grn','red','insp');$('#cancelInsp').hidden=true;
   const s=ses();subEl.textContent=s.type=='multi'&&!timerOnly&&s.phases>1?`${esc((s.pn||[])[0]||'Phase 1')} · 1/${s.phases}`:'';if(S.hideUI)focus(true);requestAnimationFrame(loop);
 }
-function cancelInsp(){camCancel();T.st='idle';T.i0=0;clearTimeout(T.hold);tEl.classList.remove('insp','red','grn');$('#cancelInsp').hidden=true;focus(false);renderTimer()}
+function cancelInsp(){T.st='idle';T.i0=0;clearTimeout(T.hold);tEl.classList.remove('insp','red','grn');$('#cancelInsp').hidden=true;focus(false);renderTimer()}
 function addSolve(t,p,sp){
   const s=ses(),so={id:rid(),sid:s.id,t,p,d:Date.now(),s:curScr,pz:s.puzzle};if(sp)so.sp=sp;
   if(dailyArm&&dailyArm.s==curScr&&dailyArm.pz==s.puzzle&&dailyArm.k==dayKey(so.d))so.dly=dailyArm.k;dailyArm=null;
-  const rec=camRec();if(rec)so.vid=1;
   const prevBest=bestOf(solvesOf(s.id).map(val))[0],had=streakInfo().today;
-  putSolve(so);lastId=so.id;if(rec)camFinish(so.id);
+  putSolve(so);lastId=so.id;
   if(!had){const n=streakInfo().cur;setTimeout(()=>toast(n>1?n+' day streak! Keep it going':'Streak started! Solve tomorrow to keep it',2600),2100)}
   if(so.dly)setTimeout(()=>toast('Daily scramble done: '+lab(so)),so.dly&&had?0:4800);
   if(p!=2&&(isNaN(prevBest)||val(so)<prevBest)&&solvesOf(s.id).length>1)toast('New best single! '+fmt(val(so)));
@@ -352,7 +350,7 @@ function addSolve(t,p,sp){
 }
 function stop(t){
   T.st='idle';focus(false);buzz(20);tEl.classList.remove('grn','red','insp');
-  if(timerOnly){camCancel();tEl.textContent=fmt(t);subEl.textContent='';return}
+  if(timerOnly){tEl.textContent=fmt(t);subEl.textContent='';return}
   addSolve(t,T.pen,ses().type=='multi'&&T.splits.length>1?T.splits.slice():null);
 }
 tz.addEventListener('pointerdown',e=>{if(e.target.closest('#cancelInsp,#typeBox,#fmBox'))return;if(e.button>0)return;e.preventDefault();down()});
@@ -374,7 +372,7 @@ $('#typeOk').onclick=typeAdd;$('#typeIn').addEventListener('keydown',e=>{if(e.ke
 /* ---------- render: timer ---------- */
 function renderTimer(){
   const s=ses(),n=CN[s.puzzle],v=solvesOf(s.id),fm=fmSes(s)&&!!window.FMC,typing=S.input=='typing'&&!timerOnly&&!fm;setFMV(s);
-  $('#sesName').textContent=s.name;renderStreakBtn();camSync();
+  $('#sesName').textContent=s.name;renderStreakBtn();
   $('#pzName').textContent=(PZN[s.puzzle]||s.puzzle)+(sesTrain(s)?' · '+TRN[s.train]:'')+(s.type=='comp'?` · ${v.length%5+1}/5`:'');
   $('#banner').hidden=!timerOnly;
   $('#scr').textContent=timerOnly?'':curScr;$('#scr').classList.toggle('minx',s.puzzle=='minx');$('#scr').hidden=fm;
@@ -420,7 +418,7 @@ function detail(id){
     <div class="mut" style="font-family:var(--mono);font-size:13px">${esc(new Date(s.d).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}${s.p==1?' · raw '+fmt(s.t):''}</div>
     <div class="scrl ${s.pz=='minx'?'minx':''}" style="margin-top:12px">${esc(s.s||'No scramble')}</div>${s.sol!=null?`<div class="sh-s">SOLUTION${s.fm!=null?' · '+s.fm+' MOVES':''}${s.dur?' · '+Math.floor(s.dur/60000)+':'+String(Math.floor(s.dur/1000)%60).padStart(2,'0')+' USED':''}</div><div class="scrl" style="white-space:pre-line">${esc(s.steps||s.sol||'–')}</div>${s.steps&&s.sol?`<div class="scrl" style="margin-top:6px">${esc(s.sol)}</div>`:''}`:''}
     ${s.dly?`<div class="mut" style="margin-top:8px;font-size:13px">Daily scramble of ${esc(new Date(s.dly+'T12:00:00').toLocaleDateString([],{dateStyle:'medium'}))}</div>`:''}
-    ${s.vid?`<div class="sh-s">RECORDING</div><div id="dVid" class="vid"><div class="mut" style="padding:14px">Loading…</div></div>`:''}
+    ${s.vid||s.an?`<div class="sh-s">VIDEO ANALYSIS</div><div id="dVid" class="vid"><div class="mut" style="padding:14px">Loading…</div></div>`:''}
     ${s.s&&pv(s.pz,s.s)?`<div style="margin:12px auto 0;max-width:300px">${pv(s.pz,s.s)}</div>`:''}
     <div class="row" style="justify-content:center;margin-top:12px" id="dPen">${s.fm!==undefined?'':['OK','+2','DNF'].map((t,i)=>`<button data-p="${i}" class="btn sm ${s.p==i?'pri':''}">${t}</button>`).join('')}</div>
     ${sp?`<div class="sh-s">SPLITS</div><div class="bars">${sp.map((x,i)=>`<div class="bar"><span>${esc(pn[i]||'Phase '+(i+1))}</span><div><i style="width:${(x/s.t*100).toFixed(1)}%"></i></div><em>${fmt(x)}</em></div>`).join('')}</div>`:''}
@@ -428,7 +426,7 @@ function detail(id){
     ${n==3&&s.s?`<button id="dX" class="btn sm" style="margin-top:8px">${I(IC.cross)}Cross solutions</button>`:''}
     <div class="sh-s">SESSION</div><select id="dSes">${state.sessions.map(x=>`<option value="${esc(x.id)}" ${x.id==s.sid?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
     <div class="sh-s">COMMENT</div><textarea id="dNote" placeholder="Add a comment (lockup, skip, new PB…)">${esc(s.c||'')}</textarea>`,sh=>{
-      const cur=()=>state.solves.find(y=>y.id==id);if(s.vid)vidBox(sh,s);
+      const cur=()=>state.solves.find(y=>y.id==id);if(s.vid||s.an)anBox(sh,s);
       $$('#dPen button',sh).forEach(b=>b.onclick=()=>{const x={...cur(),p:+b.dataset.p};putSolve(x);$$('#dPen button',sh).forEach(z=>z.classList.toggle('pri',z==b));$('#dT',sh).textContent=lab(x)});
       let nt=0;$('#dNote',sh).oninput=e=>{clearTimeout(nt);const v=e.target.value;nt=setTimeout(()=>putSolve({...cur(),c:v}),400)};
       $('#dNote',sh).onblur=e=>{clearTimeout(nt);const c=cur();if(c&&(c.c||'')!=e.target.value)putSolve({...c,c:e.target.value})};
@@ -584,11 +582,11 @@ function editSession(id){
 
 /* ---------- tools ---------- */
 function tools(){
-  const T=[['to',IC.timer,'#3d6cff','Timer Only','Just a timer. No scrambles are shown and solves are not saved.'],['so',IC.cube,'#14b866','Scramble Only','Shows one scramble at a time with a preview. Tap Next for another.'],['sg',IC.list,'#ff9a3d','Scramble Generator','Make several scrambles at once to copy or share.'],['cx',IC.cross,'#f0357f','Cross Solver','Shortest cross for every colour, for the current or a typed scramble.'],['xc',IC.cross,'#0f9f63','Xcross Trainer','Cross plus a pair: practise, or see the shortest xcross for each slot.'],['mt',IC.metro,'#7b55ff','Metronome','Steady beat to practise turning speed (TPS).'],['ca',IC.calc,'#5a5f6e','Calculator','Mean and WCA average of a list of times.']];
+  const T=[['up',IC.cam,'#e5484d','Upload Solve Video','Pick a video of a solve: CubeTime times it and shows where you paused.'],['to',IC.timer,'#3d6cff','Timer Only','Just a timer. No scrambles are shown and solves are not saved.'],['so',IC.cube,'#14b866','Scramble Only','Shows one scramble at a time with a preview. Tap Next for another.'],['sg',IC.list,'#ff9a3d','Scramble Generator','Make several scrambles at once to copy or share.'],['cx',IC.cross,'#f0357f','Cross Solver','Shortest cross for every colour, for the current or a typed scramble.'],['xc',IC.cross,'#0f9f63','Xcross Trainer','Cross plus a pair: practise, or see the shortest xcross for each slot.'],['mt',IC.metro,'#7b55ff','Metronome','Steady beat to practise turning speed (TPS).'],['ca',IC.calc,'#5a5f6e','Calculator','Mean and WCA average of a list of times.']];
   openSheet('Tools',T.map(([k,ic,c,t,d])=>`<button class="ses" data-tool="${k}"><div class="it" style="border:0;padding:0;gap:12px"><span class="ic" style="background:${c}">${I(ic)}</span><div class="lb"><b>${t}</b><small>${d}</small></div></div></button>`).join(''),sh=>{
     $$('[data-tool]',sh).forEach(b=>b.onclick=()=>{const k=b.dataset.tool;
       if(k=='to'){timerOnly=true;closeSheet();curScr='';go('timer');tEl.textContent=fmt(0);subEl.textContent=''}
-      if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='xc')xcrossTool(curScr&&CN[ses().puzzle]==3?curScr:'');if(k=='mt')metronome()})});
+      if(k=='up')uploadSheet();if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='xc')xcrossTool(curScr&&CN[ses().puzzle]==3?curScr:'');if(k=='mt')metronome()})});
 }
 const toolBack=()=>tools();
 function scrOnly(pz){const sc=scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${pv(pz,sc)?`<div style="margin:14px auto 0;max-width:340px">${pv(pz,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
@@ -694,7 +692,7 @@ function renderSettings(){
   const nav=(k,ic,c,t,d)=>`<button class="it" data-pg="${k}">${c=='logo'?`<img class="ic logo" src="${logoSrc()}" alt="">`:`<span class="ic" style="background:${c}">${I(ic)}</span>`}<div class="lb"><b style="font-weight:600">${t}</b>${d?`<small>${d}</small>`:''}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`;
   const back=t=>`<div class="hdr"><button class="btn sm tint" data-pg="">${I(IC.back)}Settings</button></div><h1>${t}</h1>`;
   let h='';
-  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('record',IC.cam,'#e5484d','Recording','Film your solves with the camera')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about','','logo','Info','Version '+appVer()+(AB&&AB.checkUpdate?' · updates':''))}</div>`;
+  if(!p)h=`<h1>Settings</h1><div class="grp">${nav('general',IC.timer,'#3d6cff','General','Inspection, hold time, timer update, input')}${nav('display',IC.display,'#14b866','Timer Display','Sizes, fonts, cube map, stats panel, OK/+2/DNF')}${nav('appearance',IC.palette,'#f0357f','Appearance','Theme, colours, background')}${nav('stats',IC.chart,'#ff9a3d','Stats','Averages to show, best and worst marks')}${nav('data',IC.db,'#7b55ff','Data','Backup, import times, export')}${nav('about','','logo','Info','Version '+appVer()+(AB&&AB.checkUpdate?' · updates':''))}</div>`;
   else if(p=='general')h=back('General')+`<div class="gh">TIMER SETTINGS</div><div class="grp">
     ${tog('insp','Use inspection','WCA rules: +2 after the limit, DNF 2 seconds later.')}
     ${step('inspSec','Inspection time','',1,5,60,v=>v+'s')}
@@ -731,21 +729,15 @@ function renderSettings(){
     ${S.bgMode!='none'?`${range('bgDim','Dim / fade',0,.8,.05)}${seg('bgText','Text colour',[['auto','Auto'],['light','Light'],['dark','Dark']])}`:''}</div>`}
   else if(p=='stats')h=back('Stats')+`<div class="grp"><div class="it"><div class="lb">Averages on the Stats page<small>Any of mo3, ao5, ao12, ao25, ao50, ao100, ao200, ao500, ao1000… separated by spaces.</small></div><input data-tx="statAvgs" value="${esc(S.statAvgs)}" style="flex:1 1 200px"></div>${tog('markBW','Mark best and worst','Best single in green, worst in red in the times list.')}</div>`;
   else if(p=='data')h=back('Data')+`<div class="grp"><div class="it"><span id="syncSt"></span></div></div>
+    <div class="gh">SOLVE VIDEOS</div><div class="grp"><div class="it"><div class="lb">Stored videos<small id="vStore">Counting…</small></div><button id="vUp" class="btn sm tint">Upload</button><button id="vClear" class="btn sm dan tint">Delete all</button></div></div>
     <div class="gh">BACKUP</div><div class="grp">
     <div class="it"><div class="lb">CubeTime backup<small>All sessions and solves.</small></div><button id="expC" class="btn sm tint">${AB?'Save file':'Copy'}</button><button id="expS" class="btn sm tint" ${AB?'':'hidden'}>Share</button></div>
     <div class="it"><div class="lb">Import times<small>A CubeTime backup or an export from another timer: Cube X, csTimer, Twisty Timer and most CSV/JSON exports work. Solves you already have are skipped.</small></div><button id="impF" class="btn sm tint">From file</button><button id="impP" class="btn sm">Paste</button></div>
     <div class="it"><div class="lb">Export for csTimer<small>Opens in csTimer with Import data.</small></div><button id="expT" class="btn sm tint">${AB?'Save file':'Copy'}</button></div></div>
     <div class="gh">DANGER ZONE</div><div class="grp"><div class="it"><div class="lb">Clear this session<small>Deletes all solves in “${esc(ses().name)}”.</small></div><button id="clrS" class="btn sm dan tint">Clear</button></div></div>`;
-  else if(p=='record')h=back('Recording')+`<p class="mut" style="margin-top:0">Films every solve with the camera: it starts when you touch the timer and stops just after the time. Open a time to watch it, slow it down, or save it to your phone. Recordings stay on this phone and are not in backups.</p><div class="grp">
-    ${tog('rec','Record solves','The camera turns on while the timer screen is open.')}
-    ${tog('recPrev','Show camera preview','A small picture on the timer screen, to check the cube is in view.')}
-    ${seg('recCam','Camera',[['front','Front'],['back','Back']])}
-    ${seg('recQ','Quality',[['low','Low'],['mid','Medium'],['high','High']],'Higher quality takes more space (about 1, 2 or 4 MB for a 10 second solve).')}
-    ${seg('recKeep','Keep',[['20','20'],['50','50'],['200','200'],['0','All']],'Older recordings are deleted automatically. Times are never deleted.')}
-    </div><div class="grp"><div class="it"><div class="lb">Stored recordings<small id="vStore">Counting…</small></div><button id="vClear" class="btn sm dan tint">Delete all</button></div></div>`;
   else if(p=='about')h=back('Info')+`<div class="card"><div class="row"><img class="logo" src="${logoSrc()}" alt="CubeTime logo" width="64" height="64"><div><b style="font-size:20px">CubeTime</b><div class="mut">Version ${esc(appVer())}${AB?' · Android':' · Web'}</div></div></div><p class="mut" style="font-size:14px">A speedcubing timer with sessions, stats, training scrambles and tools. Scrambles are random-move (not official random-state). ${state.solves.length} solves in ${state.sessions.length} session${state.sessions.length==1?'':'s'}.</p></div>${AB&&AB.checkUpdate?`<div class="gh" style="margin-top:18px">UPDATES</div><div class="grp"><div class="it"><div class="lb">Check for updates when the app opens<small>If a new build is out, CubeTime downloads it and Android asks you to tap Install. Your times are kept.</small></div><button class="tog" id="auUp" aria-pressed="${!!AB.getAutoUpdate()}" aria-label="Check for updates automatically"></button></div><div class="it"><div class="lb">Installed version ${esc(appVer())}</div><button id="chUp" class="btn sm tint">Check now</button></div></div>`:''}`;
   el.innerHTML=h;
-  if(p=='record'){const vs=$('#vStore',el);vidStorage(vs);$('#vClear',el).onclick=async()=>{if(!await ask('Delete all recordings? Your times stay.'))return;await VDB.clear();bulk(()=>state.solves.filter(x=>x.vid).forEach(x=>{const y={...x};delete y.vid;putSolve(y)}));vidStorage(vs);toast('Recordings deleted')}}
+  if(p=='data'){const vs=$('#vStore',el);vidStorage(vs);$('#vUp',el).onclick=uploadSheet;$('#vClear',el).onclick=async()=>{if(!await ask('Delete all solve videos? Times and analyses stay.'))return;await VDB.clear();bulk(()=>state.solves.filter(x=>x.vid).forEach(x=>{const y={...x};delete y.vid;putSolve(y)}));vidStorage(vs);toast('Videos deleted')}}
   const re=()=>{const st=el.scrollTop;renderSettings();el.scrollTop=st};
   $$('[data-pg]',el).forEach(b=>b.onclick=()=>{ui.setPage=b.dataset.pg;saveUI();el.classList.remove('nav');void el.offsetWidth;el.classList.add('nav');renderSettings();el.scrollTop=0});
   $$('[data-tg]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.tg;setCfg(k,!S[k]);b.setAttribute('aria-pressed',!!S[k])});
@@ -818,77 +810,149 @@ function todaySheet(){
         <button id="dyGo" class="btn" style="width:100%;margin-top:10px">Try again (won’t count)</button>`
        :`<button id="dyGo" class="btn pri" style="width:100%;margin-top:12px">${I(IC.timer)}Solve it</button>`}
     </div>
+    <button id="dyUp" class="card row" style="margin-top:12px;width:100%;text-align:left;gap:12px"><span class="ic" style="background:#e5484d;color:#fff;width:38px;height:38px;border-radius:11px;display:grid;place-items:center">${I(IC.cam)}</span><div style="flex:1"><b>Upload solve video</b><div class="mut" style="font-size:13px">Get it timed and see where you paused</div></div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>
     ${hist.length?`<div class="sh-s">EARLIER DAILY SCRAMBLES · ${esc(PZN[pz]||pz)}</div><div class="grp">${hist.map(([k,x])=>`<button class="it" data-dy="${esc(x.id)}"><div class="lb">${esc(new Date(k+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}))}</div><b style="font-family:var(--mono)">${esc(lab(x))}</b></button>`).join('')}</div>`:''}
     <p class="mut" style="font-size:13px">${st.total} day${st.total==1?'':'s'} with solves in total.</p>`,sh=>{
       $('#dyGo',sh).onclick=()=>{if(ses().puzzle!=pz||fmSes(ses())){toast('Switch to a '+(PZN[pz]||pz)+' session first');return}
         if(curScr&&curScr!=sc)prevScrs.push(curScr);curScr=sc;dailyArm=mine?null:{k:today,s:sc,pz};closeSheet();go('timer');toast(mine?'Daily scramble loaded (practice)':'Daily scramble loaded. Make it count!')};
-      const o=$('#dyOpen',sh);if(o)o.onclick=()=>detail(mine.id);
+      $('#dyUp',sh).onclick=uploadSheet;const o=$('#dyOpen',sh);if(o)o.onclick=()=>detail(mine.id);
       $$('[data-dy]',sh).forEach(b=>b.onclick=()=>detail(b.dataset.dy));
       const iv=setInterval(()=>{const el=document.getElementById('dCount');if(!el||!$('#sheet').classList.contains('on')){clearInterval(iv);return}
         const c=untilMidnight();if(c.join('')=='000000'){clearInterval(iv);setTimeout(todaySheet,1200)}el.innerHTML=c.map(x=>`<b>${x}</b>`).join('<span>:</span>')},1000)});
 }
-/* ---------- solve recording (camera) ---------- */
+/* ---------- solve videos (stored on the phone) ---------- */
 const VDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('cubetime-video',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async run(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('v',mode);let out;const r=fn(tx.objectStore('v'));if(r)r.onsuccess=()=>{out=r.result};tx.oncomplete=()=>res(out);tx.onerror=tx.onabort=()=>rej(tx.error)})},
   put(id,v){return this.run('readwrite',s=>s.put(v,id))},get(id){return this.run('readonly',s=>s.get(id))},del(id){return this.run('readwrite',s=>s.delete(id))},
   keys(){return this.run('readonly',s=>s.getAllKeys())},clear(){return this.run('readwrite',s=>s.clear())}};
-const CAM={stream:null,opening:null,rec:null,chunks:[],mime:'',t0:0,err:'',want:false};
-const camMime=()=>{if(!window.MediaRecorder)return '';for(const m of ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}return ''};
-const camWanted=()=>!!S.rec&&ui.tab=='timer'&&!timerOnly&&!document.hidden&&!fmSes(ses())&&!(S.input=='typing');
-function camSync(){
-  const want=camWanted(),box=$('#cam');CAM.want=want;
-  if(box){box.hidden=!want||!S.recPrev;box.classList.toggle('back',S.recCam=='back');box.classList.toggle('rec',!!(CAM.rec&&CAM.rec.state=='recording'))}
-  if(want&&!CAM.stream&&!CAM.opening){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(!CAM.err){CAM.err='This phone can’t record here';toast(CAM.err)}return}
-    CAM.opening=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.recCam=='back'?'environment':'user',width:{ideal:720},height:{ideal:960},frameRate:{ideal:30}}})
-      .then(st=>{CAM.opening=null;CAM.err='';if(!CAM.want){st.getTracks().forEach(t=>t.stop());return}CAM.stream=st;const mm=$('#camMsg');if(mm)mm.textContent='';const v=$('#camV');if(v){v.srcObject=st;v.play().catch(()=>{})}camSync()})
-      .catch(e=>{CAM.opening=null;const m=e&&e.name=='NotAllowedError'?'Camera permission is off: allow it to record solves':'Camera not available: '+(e&&e.message||e);if(CAM.err!=m){CAM.err=m;toast(m,4000)}const b=$('#camMsg');if(b)b.textContent=m})}
-  if(!want&&CAM.stream&&!(CAM.rec&&CAM.rec.state=='recording'))camClose();
-}
-function camClose(){if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null}const v=$('#camV');if(v)v.srcObject=null}
-function camStart(){
-  if(!S.rec||timerOnly||!CAM.stream||(CAM.rec&&CAM.rec.state=='recording'))return;
-  CAM.mime=camMime();try{CAM.rec=new MediaRecorder(CAM.stream,Object.assign({videoBitsPerSecond:S.recQ=='high'?3000000:S.recQ=='low'?700000:1500000},CAM.mime?{mimeType:CAM.mime}:{}))}catch(e){CAM.rec=null;toast('Can’t record: '+e.message);return}
-  CAM.chunks=[];const rec=CAM.rec;rec.ondataavailable=e=>{if(e.data&&e.data.size)CAM.chunks.push(e.data)};
-  rec.start(1000);CAM.t0=performance.now();const b=$('#cam');if(b)b.classList.add('rec');
-}
-const camRec=()=>!!(CAM.rec&&CAM.rec.state=='recording');
-function camCancel(){if(!camRec())return;const rec=CAM.rec;rec.onstop=null;try{rec.stop()}catch(e){}CAM.rec=null;CAM.chunks=[];const b=$('#cam');if(b)b.classList.remove('rec');camSync()}
-/* keep half a second after the stop, then save the clip with the solve */
-function camFinish(id){
-  const rec=CAM.rec,ms=performance.now()-CAM.t0;CAM.rec=null;
-  setTimeout(()=>{rec.onstop=async()=>{const type=(rec.mimeType||CAM.mime||'video/webm').split(';')[0],blob=new Blob(CAM.chunks,{type});CAM.chunks=[];
-      const b=$('#cam');if(b)b.classList.remove('rec');camSync();
-      try{await VDB.put(id,{blob,type,d:Date.now(),ms:Math.round(ms)});vidPrune()}catch(e){toast('Could not save the recording: '+(e&&e.message||e),4000);const s=state.solves.find(x=>x.id==id);if(s){const x={...s};delete x.vid;putSolve(x)}}};
-    try{rec.stop()}catch(e){}},500);
-}
-/* keep the newest recordings only (setting), and drop ones whose solve was deleted */
-async function vidPrune(){try{const keys=await VDB.keys(),by=new Map(state.solves.map(s=>[s.id,s]));
-  const gone=keys.filter(k=>!by.has(k)),live=keys.filter(k=>by.has(k)).sort((a,b)=>by.get(b).d-by.get(a).d);
-  const keep=+S.recKeep||0,old=keep?live.slice(keep):[];
-  for(const k of gone.concat(old))await VDB.del(k);
-  for(const k of old){const s=by.get(k);if(s&&s.vid){const x={...s};delete x.vid;putSolve(x)}}}catch(e){}}
-function vidName(s,type){const d=new Date(s.d),p=n=>String(n).padStart(2,'0');return `CubeTime ${(PZN[s.pz]||s.pz).replace(/[^\w]+/g,'')} ${lab(s).replace(/[:.]/g,'-')} ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.${/mp4/.test(type)?'mp4':'webm'}`}
-async function vidSave(s){const v=await VDB.get(s.id);if(!v){toast('Recording not found');return}const name=vidName(s,v.type);
-  if(AB&&AB.fileBegin){toast('Saving…',8000);const buf=new Uint8Array(await v.blob.arrayBuffer());
-    if(!AB.fileBegin(name,v.type)){toast('Could not save the video');return}
-    const CH=3*262144;for(let i=0;i<buf.length;i+=CH){let bin='';const part=buf.subarray(i,i+CH);for(let j=0;j<part.length;j+=32768)bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));
-      if(!AB.fileAppend(btoa(bin))){toast('Could not save the video');return}await new Promise(r=>setTimeout(r,0))}
-    toast(AB.fileEnd()?'Saved to Movies/CubeTime: '+name:'Could not save the video',4000);return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(v.blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
-let vidURL=null;
-function vidBox(sh,s){const box=$('#dVid',sh);if(!box)return;if(vidURL){URL.revokeObjectURL(vidURL);vidURL=null}
-  VDB.get(s.id).then(v=>{if(!box.isConnected)return;if(!v){box.innerHTML=`<div class="mut" style="padding:14px">${camRec()||Date.now()-s.d<3000?'Still saving… open it again in a moment.':'This recording was removed (only the newest are kept, see Settings → Recording).'}</div>`;return}
-    vidURL=URL.createObjectURL(v.blob);
-    box.innerHTML=`<video src="${vidURL}" controls playsinline loop preload="metadata"></video>
-      <div class="row" style="margin-top:8px;flex-wrap:wrap"><div class="seg" id="vSp">${[.25,.5,1].map(r=>`<button data-r="${r}" class="${r==1?'on':''}">${r}×</button>`).join('')}</div><span class="sp"></span>
-      <button id="vSave" class="btn sm tint">${I(IC.share)}Save to phone</button><button id="vDel" class="btn sm dan tint" aria-label="Delete recording">${I(IC.trash)}</button></div>`;
-    const vd=$('video',box);$$('#vSp button',box).forEach(b=>b.onclick=()=>{vd.playbackRate=+b.dataset.r;$$('#vSp button',box).forEach(z=>z.classList.toggle('on',z==b))});
-    $('#vSave',box).onclick=()=>vidSave(state.solves.find(x=>x.id==s.id)||s);
-    $('#vDel',box).onclick=async()=>{if(!await ask('Delete this recording? The time stays.'))return;await VDB.del(s.id);const c=state.solves.find(x=>x.id==s.id);if(c){const x={...c};delete x.vid;putSolve(x)}box.innerHTML='<div class="mut" style="padding:14px">Recording deleted.</div>'};
-  }).catch(e=>{box.innerHTML=`<div class="mut" style="padding:14px">Couldn’t open the recording: ${esc(e&&e.message||e)}</div>`})}
+/* drop videos whose solve was deleted */
+async function vidPrune(){try{const keys=await VDB.keys(),by=new Set(state.solves.map(s=>s.id));for(const k of keys)if(!by.has(k))await VDB.del(k)}catch(e){}}
 async function vidStorage(el){try{const keys=await VDB.keys();let bytes=0;for(const k of keys){const v=await VDB.get(k);if(v&&v.blob)bytes+=v.blob.size}
-  if(el.isConnected)el.textContent=`${keys.length} recording${keys.length==1?'':'s'} · ${(bytes/1048576).toFixed(1)} MB`}catch(e){if(el.isConnected)el.textContent='–'}}
+  if(el.isConnected)el.textContent=`${keys.length} video${keys.length==1?'':'s'} · ${(bytes/1048576).toFixed(1)} MB`}catch(e){if(el.isConnected)el.textContent='–'}}
+/* ---------- solve videos: upload and analyse ---------- */
+/* The analysis looks at how much changes between frames (hands and cube moving). It finds the solve
+   (the longest stretch of movement), the pauses inside it, and can guess phase splits from the
+   longest pauses. Start, end and splits can be fixed by hand on the video. */
+const AN_TIPS=['Phone still, on a stand or leaning on something','The whole cube and both hands in view','Good, steady light','Start filming before you pick up the cube'];
+function seekTo(v,t){return new Promise(res=>{let done=false;const f=()=>{if(done)return;done=true;v.removeEventListener('seeked',f);res()};v.addEventListener('seeked',f);v.currentTime=t;setTimeout(f,4000)})}
+async function videoMotion(url,onProg,stop){
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+  await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=()=>rej(new Error('This video can’t be opened on this phone'))});
+  let dur=v.duration;if(!isFinite(dur)){await seekTo(v,1e7);dur=v.currentTime;await seekTo(v,0)}
+  if(!dur||!v.videoWidth)throw new Error('This video has no picture');
+  const fps=dur>300?4:dur>120?6:dur>60?10:15,W=72,H=Math.max(24,Math.round(W*v.videoHeight/v.videoWidth));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
+  const m=[];let prev=null;const N=Math.floor(dur*fps);
+  for(let i=0;i<=N;i++){if(stop&&stop())throw new Error('stopped');await seekTo(v,Math.min(dur-0.001,i/fps));cx.drawImage(v,0,0,W,H);
+    const d=cx.getImageData(0,0,W,H).data,lum=new Uint8Array(W*H);for(let j=0,k=0;j<d.length;j+=4,k++)lum[k]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+    if(prev){let c=0;for(let k=0;k<lum.length;k++)if(Math.abs(lum[k]-prev[k])>14)c++;m.push(c/lum.length)}else m.push(0);
+    prev=lum;if(i%5==0)onProg&&onProg(i/N)}
+  v.removeAttribute('src');v.load();
+  return {fps,dur,m}}
+const pct=(a,q)=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(q*b.length))]||0};
+/* m: motion per frame (0..1). Returns the threshold, the solve's start/end (s) and the pauses in it */
+function findSolve(m,fps){
+  const sm=m.map((x,i)=>(x+(m[i-1]??x)+(m[i+1]??x))/3);
+  const lo=pct(sm,.2),hi=pct(sm,.95),thr=Math.max(.004,lo+(hi-lo)*.12);
+  const act=sm.map(x=>x>thr),gap=Math.round(fps*1.0),segs=[];let a=-1,last=-1;
+  act.forEach((x,i)=>{if(!x)return;if(a<0){a=i;last=i;return}if(i-last>gap){segs.push([a,last]);a=i}last=i});if(a>=0)segs.push([a,last]);
+  if(!segs.length)return {thr,st:0,en:m.length/fps,sm};
+  const best=segs.reduce((b,x)=>x[1]-x[0]>b[1]-b[0]?x:b);
+  // the edges from the raw motion (the smoothing widens them by a frame or two)
+  let i0=best[0],i1=best[1];while(i0<best[1]&&m[i0]<=thr)i0++;while(i1>i0&&m[i1]<=thr)i1--;
+  return {thr,sm,st:Math.max(0,(i0-.5)/fps),en:i1/fps}}
+function pausesIn(sm,fps,thr,st,en){const out=[],min=Math.max(2,Math.round(fps*.3));let a=-1;
+  const i0=Math.ceil(st*fps),i1=Math.floor(en*fps);
+  for(let i=i0;i<=i1+1;i++){const still=i<=i1&&sm[i]<=thr;if(still&&a<0)a=i;if(!still&&a>=0){if(i-a>=min&&a>i0&&i<=i1)out.push([a/fps,i/fps]);a=-1}}
+  return out}
+const phaseNames=n=>{const s=ses();const pn=s.type=='multi'&&s.pn&&s.pn.length?s.pn:CN[s.puzzle]==3?['Cross','F2L','OLL','PLL']:[];return Array.from({length:n},(_,i)=>pn[i]||'Phase '+(i+1))};
+/* motion graph: a line over the video, the solve shaded, pauses in orange, splits as ticks */
+function motionSVG(a){const m=a.sm||a.m,fps=a.fps,n=m.length,W=600,H=110,mx=Math.max(pct(m,.98),a.thr*2,.01);
+  const X=t=>(t*fps/(n-1||1)*W).toFixed(1),Y=v=>(H-6-Math.min(1,v/mx)*(H-14)).toFixed(1);
+  const pts=m.map((v,i)=>`${(i/(n-1||1)*W).toFixed(1)},${Y(v)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="mgraph">
+    <rect x="${X(a.st)}" y="0" width="${Math.max(1,X(a.en)-X(a.st))}" height="${H}" fill="var(--ac)" opacity=".1"/>
+    ${(a.pz||[]).map(([p,q])=>`<rect x="${X(p)}" y="0" width="${Math.max(2,X(q)-X(p))}" height="${H}" fill="#ff8a1f" opacity=".28"/>`).join('')}
+    <polyline points="${pts}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <line x1="0" x2="${W}" y1="${Y(a.thr)}" y2="${Y(a.thr)}" stroke="currentColor" opacity=".25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+    ${[a.st,a.en].map(t=>`<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}
+    ${(a.sp||[]).map(t=>`<line x1="${X(a.st+t)}" x2="${X(a.st+t)}" y1="0" y2="${H}" stroke="var(--grn)" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`).join('')}
+    <line class="ph" x1="0" x2="0" y1="0" y2="${H}" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`}
+const sec=x=>(Math.round(x*100)/100).toFixed(2)+'s';
+function anStats(a){const T=a.en-a.st,P=(a.pz||[]).reduce((s,[p,q])=>s+q-p,0),L=(a.pz||[]).reduce((b,[p,q])=>Math.max(b,q-p),0);
+  const sp=a.sp||[],seg=sp.length?[...sp,T].map((x,i)=>x-(i?sp[i-1]:0)):null,names=seg?phaseNames(seg.length):[];
+  return `<div class="anst"><div><span class="cap mut">TURNING</span><b>${sec(T-P)}</b><small>${T?Math.round((T-P)/T*100):0}%</small></div><div><span class="cap mut">PAUSED</span><b>${sec(P)}</b><small>${(a.pz||[]).length} pause${(a.pz||[]).length==1?'':'s'}</small></div><div><span class="cap mut">LONGEST PAUSE</span><b>${L?sec(L):'–'}</b><small>${L>=1?'look for a smoother way here':L?'':'none'}</small></div></div>
+    ${(a.pz||[]).length?`<div class="sh-s">PAUSES</div><div class="pzl">${a.pz.map(([p,q],i)=>`<button class="chip" data-seek="${p}">${sec(p-a.st)} · ${sec(q-p)}</button>`).join('')}</div>`:''}
+    ${seg?`<div class="sh-s">PHASES</div><div class="bars">${seg.map((x,i)=>`<div class="bar"><span>${esc(names[i])}</span><div><i style="width:${(x/T*100).toFixed(1)}%"></i></div><em>${sec(x)}</em></div>`).join('')}</div>`:''}`}
+/* graph and video stay in step: tap the graph to jump, the playhead follows the video */
+function bindGraph(box,vd,a){const g=$('.mgraph',box);if(!g||!vd)return;const n=(a.sm||a.m).length,len=(n-1)/a.fps;
+  g.onclick=e=>{const r=g.getBoundingClientRect();vd.currentTime=Math.max(0,Math.min(len,(e.clientX-r.left)/r.width*len));vd.pause()};
+  const ph=$('.ph',g),upd=()=>{if(!ph.isConnected)return;const x=(vd.currentTime/len*600).toFixed(1);ph.setAttribute('x1',x);ph.setAttribute('x2',x)};
+  vd.addEventListener('timeupdate',upd);vd.addEventListener('seeked',upd);
+  $$('[data-seek]',box).forEach(b=>b.onclick=()=>{vd.currentTime=Math.max(0,+b.dataset.seek-.3);vd.play().catch(()=>{})})}
+const anPack=a=>({fps:a.fps,thr:+a.thr.toFixed(4),st:+a.st.toFixed(3),en:+a.en.toFixed(3),pz:(a.pz||[]).map(p=>p.map(x=>+x.toFixed(3))),sp:(a.sp||[]).map(x=>+x.toFixed(3)),m:a.m.map(x=>Math.round(x*1000))});
+const anUnpack=x=>{const m=x.m.map(v=>v/1000);return {...x,m,sm:m.map((v,i)=>(v+(m[i-1]??v)+(m[i+1]??v))/3)}};
+let upURL=null,upStop=false;
+function uploadSheet(){
+  const s=ses();if(fmSes(s)){toast('Switch to a timed session to upload a solve');return}
+  openSheet('Upload solve',`
+    <p class="mut" style="margin-top:0">Pick a video of a solve. CubeTime finds the solve in it, times it, and shows where you paused. Saved to <b>${esc(s.name)}</b> (${esc(PZN[s.puzzle]||s.puzzle)}).</p>
+    <div class="sh-s">SCRAMBLE</div><textarea id="upS" placeholder="Scramble you used (optional)">${esc(curScr||'')}</textarea>
+    <button id="upPick" class="btn pri" style="width:100%;margin-top:12px">${I(IC.share)}Choose video</button>
+    <div class="sh-s">FOR THE BEST RESULT</div><ul class="tips">${AN_TIPS.map(t=>`<li>${t}</li>`).join('')}</ul>`,sh=>{
+      $('#upPick',sh).onclick=()=>{const f=$('#fileIn');f.accept='video/*';f.value='';f.onchange=()=>{const file=f.files[0];if(file)runUpload(file,$('#upS',sh).value.trim().replace(/\s+/g,' '))};f.click()}})}
+async function runUpload(file,scr){
+  if(upURL)URL.revokeObjectURL(upURL);upURL=URL.createObjectURL(file);upStop=false;
+  openSheet('Analysing',`<p class="mut" style="margin-top:0">${esc(file.name||'Video')} · ${(file.size/1048576).toFixed(1)} MB</p><div class="prog"><i id="anP"></i></div><p class="mut" id="anT" style="text-align:center">Looking at every frame…</p><button id="anX" class="btn" style="width:100%">Cancel</button>`,sh=>{$('#anX',sh).onclick=()=>{upStop=true;closeSheet()}});
+  let r;try{r=await videoMotion(upURL,p=>{const e=document.getElementById('anP');if(e)e.style.width=Math.round(p*100)+'%'},()=>upStop)}
+  catch(e){if(e.message!='stopped')openSheet('Upload solve',`<p>Couldn’t analyse this video: ${esc(e.message||e)}</p><button class="btn pri" id="anB" style="width:100%">Try another video</button>`,sh=>{$('#anB',sh).onclick=uploadSheet});return}
+  const f=findSolve(r.m,r.fps),a={fps:r.fps,m:r.m,sm:f.sm,thr:f.thr,st:f.st,en:f.en,sp:[]};a.pz=pausesIn(a.sm,a.fps,a.thr,a.st,a.en);
+  reviewUpload(file,scr,a)}
+function reviewUpload(file,scr,a){
+  const s=ses();let pen=0,keep=true;
+  const html=()=>`<video id="anV" src="${upURL}" controls playsinline preload="metadata" class="anv"></video>
+    <div id="anG">${motionSVG(a)}</div>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm tint" data-mk="st">Start here</button><button class="btn sm tint" data-mk="en">End here</button><button class="btn sm tint" data-mk="sp">Split here</button><button class="btn sm tint" data-mk="guess">Guess phases</button>${a.sp.length?`<button class="btn sm tint" data-mk="clr">Clear splits</button>`:''}</div>
+    <div class="row" style="margin-top:14px"><div style="flex:1"><div class="cap mut">SOLVE TIME</div><b class="big" style="font-size:40px">${esc(fmt(Math.round((a.en-a.st)*1000)))}</b></div>
+      <div class="seg" id="anPen">${['OK','+2','DNF'].map((t,i)=>`<button data-p="${i}" class="${pen==i?'on':''}">${t}</button>`).join('')}</div></div>
+    <p class="mut" style="font-size:13px;margin:4px 0 0">Found from the movement in the video. Not right? Pause the video where the solve starts or ends and tap Start here / End here.</p>
+    ${anStats(a)}
+    <div class="grp" style="margin-top:14px"><div class="it"><div class="lb">Keep the video<small>Watch it again from the time detail. Stays on this phone only.</small></div><button class="tog" id="anK" aria-pressed="${keep}"></button></div></div>
+    <button id="anSave" class="btn pri" style="width:100%;margin-top:12px">Save solve</button>`;
+  const draw=(sh,t)=>{const box=$('#anBody',sh);box.innerHTML=html();const vd=$('#anV',box);if(t!=null){vd.addEventListener('loadedmetadata',()=>{vd.currentTime=t},{once:true})}
+    bindGraph(box,vd,a);
+    $$('[data-mk]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.mk,t=vd.currentTime,now=t;
+      if(k=='st'){if(t>=a.en){toast('Start must be before the end');return}const o=a.st;a.st=t;a.sp=a.sp.map(x=>x+o-t).filter(x=>x>0&&x<a.en-a.st)}
+      if(k=='en'){if(t<=a.st){toast('End must be after the start');return}a.en=t;a.sp=a.sp.filter(x=>x<a.en-a.st)}
+      if(k=='sp'){const x=t-a.st;if(x<=0||x>=a.en-a.st){toast('Pause the video inside the solve first');return}if(a.sp.length>=8){toast('That’s plenty of splits');return}a.sp=[...a.sp,x].sort((p,q)=>p-q)}
+      if(k=='guess'){const n=s.type=='multi'&&s.phases>1?s.phases-1:CN[s.puzzle]==3?3:0;if(!n){toast('No standard phases for this puzzle: add splits by hand');return}
+        const big=[...a.pz].sort((p,q)=>(q[1]-q[0])-(p[1]-p[0])).slice(0,n).sort((p,q)=>p[0]-q[0]);if(!big.length){toast('Not enough pauses to guess from');return}
+        a.sp=big.map(([p,q])=>(p+q)/2-a.st);toast('Guessed from the '+n+' longest pauses: check them on the video',3000)}
+      if(k=='clr')a.sp=[];
+      a.pz=pausesIn(a.sm,a.fps,a.thr,a.st,a.en);draw(sh,now)});
+    $$('#anPen button',box).forEach(b=>b.onclick=()=>{pen=+b.dataset.p;$$('#anPen button',box).forEach(z=>z.classList.toggle('on',z==b))});
+    const kb=$('#anK',box);kb.onclick=()=>{keep=!keep;kb.setAttribute('aria-pressed',keep)};
+    $('#anSave',box).onclick=async()=>{const T=Math.round((a.en-a.st)*1000);if(T<200){toast('That solve is too short: set the start and end');return}
+      const d=file.lastModified&&file.lastModified<Date.now()&&file.lastModified>Date.now()-30*86400000?file.lastModified:Date.now();
+      const so={id:rid(),sid:s.id,t:T,p:pen,d,s:scr,pz:s.puzzle,up:1,an:anPack(a)};
+      if(a.sp.length)so.sp=[...a.sp.map(x=>Math.round(x*1000)),T];
+      if(keep){try{await VDB.put(so.id,{blob:file,type:file.type||'video/mp4',d:Date.now()});so.vid=1}catch(e){toast('Not enough space for the video: saved the time only',3500)}}
+      const had=streakInfo().today;putSolve(so);lastId=so.id;closeSheet();go('timer');
+      toast('Saved '+lab(so)+(had||dayKey(d)!=dayKey(Date.now())?'':' · streak '+streakInfo().cur),2600);setTimeout(()=>detail(so.id),400)}};
+  openSheet('Your solve',`<div id="anBody"></div>`,sh=>draw(sh))}
+/* the analysis (and the video, if kept) in the time detail */
+let vidURL=null;
+function anBox(sh,s){const box=$('#dVid',sh);if(!box)return;if(vidURL){URL.revokeObjectURL(vidURL);vidURL=null}
+  const a=s.an?anUnpack(s.an):null;
+  const fill=v=>{if(!box.isConnected)return;if(v){vidURL=URL.createObjectURL(v.blob)}
+    box.innerHTML=`${v?`<video src="${vidURL}" controls playsinline preload="metadata" class="anv"></video>
+      <div class="row" style="margin-top:8px"><div class="seg" id="vSp">${[.25,.5,1].map(r=>`<button data-r="${r}" class="${r==1?'on':''}">${r}×</button>`).join('')}</div><span class="sp"></span><button id="vDel" class="btn sm dan tint">${I(IC.trash)}Delete video</button></div>`
+      :s.vid?'<div class="mut" style="padding:6px 0">The video is no longer on this phone.</div>':''}
+      ${a?`<div style="margin-top:8px">${motionSVG(a)}</div>${anStats({...a,sp:[]})}`:''}`;
+    const vd=$('video',box);if(vd&&a)bindGraph(box,vd,a);
+    if(vd)$$('#vSp button',box).forEach(b=>b.onclick=()=>{vd.playbackRate=+b.dataset.r;$$('#vSp button',box).forEach(z=>z.classList.toggle('on',z==b))});
+    const dl=$('#vDel',box);if(dl)dl.onclick=async()=>{if(!await ask('Delete the video? The time and analysis stay.'))return;await VDB.del(s.id);const c=state.solves.find(x=>x.id==s.id);if(c){const x={...c};delete x.vid;putSolve(x)}if(vidURL){URL.revokeObjectURL(vidURL);vidURL=null}fill(null)}};
+  if(s.vid)VDB.get(s.id).then(fill).catch(()=>fill(null));else fill(null)}
 /* ---------- navigation ---------- */
 function go(tab){if(tab=='settings'&&ui.tab=='settings')ui.setPage='';ui.tab=tab;saveUI();if(tab!='times'){selMode=false;sel.clear()}render();const v=$('#v-'+tab);if(v&&tab!='settings')v.scrollTop=0}
 $$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
@@ -897,7 +961,6 @@ function render(){
   $$('.view').forEach(v=>v.classList.toggle('on',v.id=='v-'+ui.tab));
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==ui.tab));
   if(ui.tab!='stats'&&trendRO){trendRO.disconnect();trendRO=null}
-  if(ui.tab!='timer')camSync();
   ({timer:renderTimer,times:renderTimes,stats:renderStats,sessions:renderSessions,settings:renderSettings,algs:()=>window.renderAlgs&&window.renderAlgs()})[ui.tab]();
 }
 /* Android back button */
@@ -911,7 +974,7 @@ window.onAndroidBack=function(){
   if(ui.tab!='timer'){go('timer');return true}
   return false;
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&T.st!='running'&&T.st!='idle'){cancelInsp()}camSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&T.st!='running'&&T.st!='idle'){cancelInsp()}});
 
 window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,sheetOpen,ui,saveUI,render};
 /* one-off repair: an early Cube X CSV import read millisecond times as seconds (19175 ms became 5h 19m) */
@@ -927,5 +990,5 @@ window.onSharedImport=()=>{let t='';try{t=AB&&AB.takeShared?AB.takeShared():''}c
   try{toast(bulk(()=>importBackup(t)),6000);lastId=null;render()}catch(e){toast('Couldn’t find any solve times in what was shared',4000)}};
 setTimeout(window.onSharedImport,600);
 setTimeout(initDb,0);
-setTimeout(()=>{if(S.rec||state.solves.some(x=>x.vid))vidPrune()},3000);
+setTimeout(()=>{if(state.solves.some(x=>x.vid))vidPrune()},3000);
 }
