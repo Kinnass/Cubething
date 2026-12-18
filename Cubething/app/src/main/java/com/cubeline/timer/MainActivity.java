@@ -16,7 +16,11 @@ import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowManager;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,6 +42,12 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int FILE_REQ = 42;
+    private static final int CAM_REQ = 43;
+    /** A camera request from the page, waiting for the Android permission answer. */
+    private PermissionRequest pendingCam;
+    /** A video being written to the phone in parts (saveFile for big files). */
+    private OutputStream vidOut;
+    private Uri vidUri;
 
     private WebView web;
     private TextToSpeech tts;
@@ -80,6 +90,23 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean cam = false;
+                    for (String r : request.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) cam = true;
+                    if (!cam) { request.deny(); return; }
+                    String[] res = new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+                    if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(res);
+                    } else {
+                        if (pendingCam != null) pendingCam.deny();
+                        pendingCam = request;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, CAM_REQ);
+                    }
+                });
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -160,6 +187,18 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode == CAM_REQ && pendingCam != null) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+                pendingCam.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else pendingCam.deny();
+            pendingCam = null;
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         web.saveState(outState);
@@ -171,6 +210,16 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(window.onAndroidBack&&window.onAndroidBack())?'1':'0'", v -> {
             if (v == null || !v.contains("1")) finish();
         });
+    }
+
+    /** Drops a half-written video. */
+    private void closeVid() {
+        try { if (vidOut != null) vidOut.close(); } catch (Exception ignored) { }
+        vidOut = null;
+        if (Build.VERSION.SDK_INT >= 29 && vidUri != null) {
+            try { getContentResolver().delete(vidUri, null, null); } catch (Exception ignored) { }
+        }
+        vidUri = null;
     }
 
     @Override
@@ -264,6 +313,69 @@ public class MainActivity extends Activity {
                 }
                 d.setSystemUiVisibility(f);
             });
+        }
+
+        /** Starts saving a video to Movies/CubeTime; the bytes follow in base64 parts (fileAppend), then fileEnd. */
+        @JavascriptInterface
+        public boolean fileBegin(String name, String mime) {
+            try {
+                closeVid();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/CubeTime");
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    vidUri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+                    if (vidUri == null) return false;
+                    vidOut = getContentResolver().openOutputStream(vidUri);
+                } else {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+                    if (dir == null) return false;
+                    vidUri = null;
+                    vidOut = new FileOutputStream(new File(dir, name));
+                }
+                return vidOut != null;
+            } catch (Exception e) {
+                toastErr(e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean fileAppend(String b64) {
+            try {
+                if (vidOut == null) return false;
+                vidOut.write(Base64.decode(b64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                toastErr(e);
+                closeVid();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean fileEnd() {
+            try {
+                if (vidOut == null) return false;
+                vidOut.close();
+                vidOut = null;
+                if (Build.VERSION.SDK_INT >= 29 && vidUri != null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(vidUri, v, null, null);
+                }
+                vidUri = null;
+                return true;
+            } catch (Exception e) {
+                toastErr(e);
+                return false;
+            }
+        }
+
+        private void toastErr(Exception e) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not save: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
 
         /** Saves a text file to Downloads. Returns true when it worked. */
