@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowManager;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,17 +30,25 @@ import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int FILE_REQ = 42;
+    /** A video being written to the phone in parts (saveFile for big files). */
+    private OutputStream vidOut;
+    private Uri vidUri;
 
     private WebView web;
     private TextToSpeech tts;
     private ValueCallback<Uri[]> fileCallback;
+    private Updater updater;
+    /** Text of a file or text shared to the app, waiting for the web app to import it. */
+    private volatile String sharedText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,7 +90,9 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 try {
                     Intent i = params.createIntent();
-                    i.setType("*/*");
+                    boolean video = false;
+                    for (String t : params.getAcceptTypes()) if (t != null && t.startsWith("video")) video = true;
+                    i.setType(video ? "video/*" : "*/*");
                     startActivityForResult(i, FILE_REQ);
                 } catch (Exception e) {
                     fileCallback = null;
@@ -94,8 +105,54 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         tts = new TextToSpeech(this, status -> { });
 
+        updater = new Updater(this);
+        readShared(getIntent());
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(START_URL);
+        else {
+            web.loadUrl(START_URL);
+            if (updater.auto()) web.postDelayed(() -> updater.check(false), 2500);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (readShared(intent)) web.evaluateJavascript("window.onSharedImport&&window.onSharedImport()", null);
+    }
+
+    /** Reads text shared to the app ("Share" or "Open with"). Files are read whole, so nothing gets cut off. */
+    @SuppressWarnings("deprecation")
+    private boolean readShared(Intent intent) {
+        if (intent == null) return false;
+        String a = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(a) && !Intent.ACTION_VIEW.equals(a)) return false;
+        try {
+            Uri uri = Intent.ACTION_VIEW.equals(a) ? intent.getData() : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            String text = null;
+            if (uri != null) {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in != null) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                    }
+                }
+            }
+            if (text == null) {
+                CharSequence t = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                if (t != null) text = t.toString();
+            }
+            intent.setAction(null);
+            if (text == null || text.trim().isEmpty()) return false;
+            sharedText = text;
+            return true;
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not read that: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
 
     @Override
@@ -122,8 +179,19 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Drops a half-written video. */
+    private void closeVid() {
+        try { if (vidOut != null) vidOut.close(); } catch (Exception ignored) { }
+        vidOut = null;
+        if (Build.VERSION.SDK_INT >= 29 && vidUri != null) {
+            try { getContentResolver().delete(vidUri, null, null); } catch (Exception ignored) { }
+        }
+        vidUri = null;
+    }
+
     @Override
     protected void onDestroy() {
+        if (updater != null) updater.release();
         if (tts != null) tts.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -131,11 +199,32 @@ public class MainActivity extends Activity {
 
     /** Small set of phone features the web app can use (window.AndroidBridge). */
     private class Bridge {
+        /** Returns text shared to the app (once), or an empty string. */
+        @JavascriptInterface
+        public String takeShared() { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+
+        @JavascriptInterface
+        public void checkUpdate() { runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface
+        public boolean getAutoUpdate() { return updater.auto(); }
+
+        @JavascriptInterface
+        public void setAutoUpdate(boolean on) { updater.setAuto(on); }
+
+        @JavascriptInterface
+        public String build() { return String.valueOf(updater.installedBuild()); }
+
+        @JavascriptInterface
+        public String versionName() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public void copy(String text) {
             runOnUiThread(() -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Cubeline", text));
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("CubeTime", text));
             });
         }
 
@@ -179,6 +268,9 @@ public class MainActivity extends Activity {
                 try { c = Color.parseColor(color); } catch (Exception e) { c = dark ? Color.BLACK : Color.WHITE; }
                 getWindow().setStatusBarColor(c);
                 getWindow().setNavigationBarColor(c);
+                // Android 9+ draws a thin divider above the navigation buttons; give it the same colour so no line shows
+                if (Build.VERSION.SDK_INT >= 28) getWindow().setNavigationBarDividerColor(c);
+                if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
                 web.setBackgroundColor(c);
                 View d = getWindow().getDecorView();
                 int f = d.getSystemUiVisibility();
@@ -188,6 +280,69 @@ public class MainActivity extends Activity {
                 }
                 d.setSystemUiVisibility(f);
             });
+        }
+
+        /** Starts saving a video to Movies/CubeTime; the bytes follow in base64 parts (fileAppend), then fileEnd. */
+        @JavascriptInterface
+        public boolean fileBegin(String name, String mime) {
+            try {
+                closeVid();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/CubeTime");
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    vidUri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+                    if (vidUri == null) return false;
+                    vidOut = getContentResolver().openOutputStream(vidUri);
+                } else {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+                    if (dir == null) return false;
+                    vidUri = null;
+                    vidOut = new FileOutputStream(new File(dir, name));
+                }
+                return vidOut != null;
+            } catch (Exception e) {
+                toastErr(e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean fileAppend(String b64) {
+            try {
+                if (vidOut == null) return false;
+                vidOut.write(Base64.decode(b64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                toastErr(e);
+                closeVid();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean fileEnd() {
+            try {
+                if (vidOut == null) return false;
+                vidOut.close();
+                vidOut = null;
+                if (Build.VERSION.SDK_INT >= 29 && vidUri != null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(vidUri, v, null, null);
+                }
+                vidUri = null;
+                return true;
+            } catch (Exception e) {
+                toastErr(e);
+                return false;
+            }
+        }
+
+        private void toastErr(Exception e) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Could not save: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
 
         /** Saves a text file to Downloads. Returns true when it worked. */

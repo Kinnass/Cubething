@@ -1,7 +1,7 @@
-/* Cubeline — cube engine: scrambles, simulation, net drawing, cross solver, training algs */
+/* CubeTime — cube engine: scrambles, simulation, net drawing, cross solver, training algs */
 var rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
 
-var PZ=[['222','2x2'],['333','3x3'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333oh','3x3 OH'],['333bf','3x3 BLD'],['444bf','4x4 BLD'],['555bf','5x5 BLD'],['333fm','3x3 FMC'],['pyram','Pyraminx'],['skewb','Skewb'],['minx','Megaminx'],['clock','Clock'],['sq1','Square-1']];
+var PZ=[['222','2x2'],['333','3x3'],['444','4x4'],['555','5x5'],['666','6x6'],['777','7x7'],['333oh','3x3 OH'],['333bf','3x3 BLD'],['444bf','4x4 BLD'],['555bf','5x5 BLD'],['333fm','3x3 FMC'],['pyram','Pyraminx'],['skewb','Skewb'],['minx','Megaminx'],['clock','Clock'],['sq1','Square-1'],['fto','FTO']];
 var PZN=Object.fromEntries(PZ);
 var CN={'222':2,'333':3,'444':4,'555':5,'666':6,'777':7,'333oh':3,'333bf':3,'444bf':4,'555bf':5,'333fm':3};
 /* training scramble types (3x3) */
@@ -21,22 +21,66 @@ function pyram(){var o=[],l='';while(o.length<10){var f=pick('ULRB');if(f==l)con
 function skewb(){var o=[],l='';while(o.length<9){var f=pick('RULB');if(f==l)continue;l=f;o.push(f+pick(['',"'"]))}return o.join(' ')}
 function minx(){var L=[];for(var i=0;i<7;i++){var r=[];for(var j=0;j<5;j++)r.push('R'+pick(['++','--']),'D'+pick(['++','--']));r.push(pick(['U',"U'"]));L.push(r.join(' '))}return L.join('\n')}
 function clock(){var a=v=>Math.abs(v)+(v<0?'-':'+'),r=()=>rnd(12)-5,o=[];for(var p of ['UR','DR','DL','UL','U','R','D','L','ALL'])o.push(p+a(r()));o.push('y2');for(var p2 of ['U','R','D','L','ALL'])o.push(p2+a(r()));return o.concat(['UR','DR','DL','UL'].filter(()=>rnd(2))).join(' ')}
-function sq1(){
-  var T=[1,1,0,1,1,0,1,1,0,1,1,0],B=T.slice(),sh=(a,x)=>a.map((_,i)=>a[((i-x)%12+12)%12]),out=[],g=0;
+/* FTO: random face turns; opposite faces commute, so no X Y X with X, Y opposite */
+function fto(){var F=['U','D','R','BL','F','B','L','BR'],o=[],ax=-1,used=[];while(o.length<30){var i=rnd(8),a=i>>1;if(a==ax){if(used.indexOf(i)>=0)continue}else{ax=a;used=[]}used.push(i);o.push(F[i]+pick(['',"'"]))}return o.join(' ')}
+function sq1(){/* random legal moves on the simulator in sq1.js: every slash is possible on a real puzzle */
+  var S=typeof SQ1!='undefined'?SQ1:require('./sq1.js'),st=S.solved(),out=[],g=0;
   while(out.length<12&&g++<5000){
-    var x=rnd(12)-5,y=rnd(12)-5;if(!x&&!y&&out.length)continue;
-    var t=sh(T,x),b=sh(B,y);if(!(t[0]&&t[6]&&b[0]&&b[6]))continue;
-    var ht=t.slice(7,12).reverse(),hb=b.slice(7,12).reverse();T=t.slice(0,7).concat(hb);B=b.slice(0,7).concat(ht);out.push('('+x+','+y+')');
+    var x=rnd(12)-5,y=rnd(12)-5;if(!x&&!y)continue;
+    var t=S.turn(st,x,y);if(!S.canSlice(t))continue;st=S.slice(t);out.push('('+x+','+y+')');
   }return out.join(' / ')+' /';
 }
+/* ---------- random-state (WCA) scrambles ----------
+   Every event comes from cubing.js (js/rs/, the same random-state method as the WCA's TNoodle), searched in a worker.
+   A few scrambles per event are kept ready in localStorage, so the next one is there at once, even offline after a restart. */
+var RS=(function(){
+  var EV={'222':'222','333':'333','333oh':'333oh','333bf':'333bf','333fm':'333fm','444':'444','444bf':'444bf','555':'555','555bf':'555bf','666':'666','777':'777',minx:'minx',pyram:'pyram',skewb:'skewb',sq1:'sq1',clock:'clock',fto:'fto'};
+  var KEEP=3,pool={},busy=false,want=[],subs=[],failed=false,waiters={};
+  try{pool=JSON.parse(localStorage.getItem('cl.rsq')||'{}')||{}}catch(e){pool={}}
+  function save(){try{localStorage.setItem('cl.rsq',JSON.stringify(pool))}catch(e){}}
+  function lib(){return typeof window!='undefined'&&window.RSLIB}
+  function q(pz){return pool[pz]||(pool[pz]=[])}
+  function tick(){
+    if(busy||failed||!lib())return;
+    var pz=want.find(function(z){return (waiters[z]||[]).length||q(z).length<KEEP});
+    want=want.filter(function(z){return (waiters[z]||[]).length||q(z).length<KEEP});
+    if(!pz)return;busy=true;
+    lib().get(EV[pz]).then(function(sc){busy=false;sc=String(sc).trim();
+      var w=waiters[pz];if(w&&w.length)w.shift()(sc);else{q(pz).push(sc);save();subs.forEach(function(f){try{f(pz)}catch(e){}})}
+      tick()},function(e){busy=false;giveUp(e)});
+  }
+  function fill(pz){if(!EV[pz])return;if(want.indexOf(pz)<0)want.push(pz);tick()}
+  function giveUp(why){if(failed)return;failed=true;console.warn('random-state scrambler unavailable:',why);
+    Object.keys(waiters).forEach(function(z){(waiters[z]||[]).splice(0).forEach(function(r){r(fallback(z))})});subs.forEach(function(f){try{f(null)}catch(e){}})}
+  if(typeof window!='undefined'){window.addEventListener('rslib-ready',tick);
+    /* a WebView too old for module workers: say so once, then keep the timer usable */
+    window.addEventListener('load',function(){setTimeout(function(){if(!lib())giveUp('library did not load')},15000)})}
+  return {
+    has:function(pz){return !!EV[pz]},
+    ready:function(){return !!lib()&&!failed},failed:function(){return failed},
+    /* a scramble now, or null while one is being made (fill() is already asked for) */
+    take:function(pz){if(!EV[pz])return null;if(failed)return fallback(pz);var a=q(pz),sc=a.length?a.shift():null;if(sc)save();fill(pz);return sc},
+    /* a scramble, waiting for one if needed */
+    get:function(pz){var sc=this.take(pz);if(sc)return Promise.resolve(sc);return new Promise(function(res){(waiters[pz]=waiters[pz]||[]).push(res);fill(pz)})},
+    fill:fill,on:function(f){subs.push(f)},
+    count:function(pz){return q(pz).length}
+  };
+})();
+/* the older random-move generators: used by the node tools, and only if the worker cannot start in this browser */
+function fallback(pz){return randomMove(pz)}
 function scramble(pz,train){
+  if(train&&(pz=='333'||pz=='333oh'))return trainScramble(train);
+  if(typeof window!='undefined'&&RS.has(pz))return RS.take(pz)||'';
+  return randomMove(pz);
+}
+function randomMove(pz,train){
   if(train&&(pz=='333'||pz=='333oh'))return trainScramble(train);
   switch(pz){
     case '222':return nxn(2,11);case '333':case '333oh':return nxn(3,20);
     case '444':return nxn(4,40);case '555':return nxn(5,60);case '666':return nxn(6,80);case '777':return nxn(7,100);
     case '333bf':return (nxn(3,20)+' '+rotSuffix()).trim();case '444bf':return (nxn(4,40)+' '+rotSuffix()).trim();case '555bf':return (nxn(5,60)+' '+rotSuffix()).trim();
     case '333fm':return "R' U' F "+nxn(3,20)+" R' U' F";
-    case 'pyram':return pyram();case 'skewb':return skewb();case 'minx':return minx();case 'clock':return clock();case 'sq1':return sq1();
+    case 'pyram':return pyram();case 'skewb':return skewb();case 'minx':return minx();case 'clock':return clock();case 'sq1':return sq1();case 'fto':return fto();
   }return nxn(3,20);
 }
 
@@ -45,19 +89,22 @@ var FD={U:[1,1],D:[1,-1],R:[0,1],L:[0,-1],F:[2,1],B:[2,-1]};
 var COL={U:'#ffffff',D:'#ffd51f',F:'#19b84a',B:'#1f5fe0',R:'#e8352e',L:'#ff8a1f'};
 function r90(p,ax,s){var x=p[0],y=p[1],z=p[2];if(ax==0)return s>0?[x,-z,y]:[x,z,-y];if(ax==1)return s>0?[z,y,-x]:[-z,y,x];return s>0?[-y,x,z]:[y,-x,z]}
 function solvedCube(n){var h=n-1,st=[];for(var f of 'UDRLFB'){var a0=FD[f],ax=a0[0],s=a0[1];for(var i=0;i<n;i++)for(var j=0;j<n;j++){var a=-h+2*i,b=-h+2*j;var p=ax==0?[s*n,a,b]:ax==1?[a,s*n,b]:[a,b,s*n];var nm=[0,0,0];nm[ax]=s;st.push({p:p,nm:nm,c:f})}}return st}
+/* what one move does: rotate the pieces where test(point) holds, q quarter turns of r90(.,ax,sgn) */
+function moveSpec(n,m){
+  var r=String(m).match(/^(\d*)([URFDLBxyzMESurfdlb])(w?)(2'?|'|)$/);if(!r)return null;
+  var only=false,f=r[2],d=1,q=r[4]=="'"?3:r[4]?2:1;
+  if(f=='x'){f='R';d=n}else if(f=='y'){f='U';d=n}else if(f=='z'){f='F';d=n}
+  else if(f=='M'||f=='E'||f=='S'){var a=f=='M'?0:f=='E'?1:2;return {ax:a,sgn:f=='S'?-1:1,q:q,test:function(p){return p[a]==0}}}
+  else if(f==f.toLowerCase()){f=f.toUpperCase();d=2}
+  else if(r[3])d=r[1]?+r[1]:2;
+  else if(r[1]){d=+r[1];only=true}
+  var ax=FD[f][0],s=FD[f][1];
+  return {ax:ax,sgn:-s,q:q,test:function(p){var v=s*p[ax];return d>=n||v>=n+1-2*d&&!(only&&v>=n+3-2*d)}};
+}
 function applyMoves(st,n,scr){
-  for(var m of String(scr).split(/\s+/)){
-    var r=m.match(/^(\d*)([URFDLBxyzMESurfdlb])(w?)(2'?|'|)$/);if(!r)continue;
-    var f=r[2],d=1,slice=false,q=r[4]=="'"?3:r[4]?2:1,ax,s,rotSign;
-    if(f=='x'){f='R';d=n}else if(f=='y'){f='U';d=n}else if(f=='z'){f='F';d=n}
-    else if(f=='M'||f=='E'||f=='S'){slice=true}
-    else if(f==f.toLowerCase()){f=f.toUpperCase();d=2}
-    else if(r[3])d=r[1]?+r[1]:2;
-    if(slice){ax=f=='M'?0:f=='E'?1:2;rotSign=f=='S'?-1:1;
-      for(var k of st){if(k.p[ax]==0){for(var t=0;t<q;t++){k.p=r90(k.p,ax,rotSign);k.nm=r90(k.nm,ax,rotSign)}}}continue}
-    ax=FD[f][0];s=FD[f][1];
-    for(var k2 of st){var v=s*k2.p[ax];if(d>=n||v>=n+1-2*d){for(var t2=0;t2<q;t2++){k2.p=r90(k2.p,ax,-s);k2.nm=r90(k2.nm,ax,-s)}}}
-  }return st;
+  for(var m of String(scr).split(/\s+/)){var sp=moveSpec(n,m);if(!sp)continue;
+    for(var k of st)if(sp.test(k.p))for(var t=0;t<sp.q;t++){k.p=r90(k.p,sp.ax,sp.sgn);k.nm=r90(k.nm,sp.ax,sp.sgn)}}
+  return st;
 }
 function cubeState(n,scr){return applyMoves(solvedCube(n),n,scr)}
 function faceOf(nm){return nm[1]==1?'U':nm[1]==-1?'D':nm[2]==1?'F':nm[2]==-1?'B':nm[0]==1?'R':'L'}
@@ -225,4 +272,51 @@ function crossSolve(scr,face,maxLen){
 var CROSS_ROT={D:['',{}],U:['z2',{U:'D',D:'U',R:'L',L:'R'}],F:["x'",{F:'D',D:'B',B:'U',U:'F'}],B:['x',{B:'D',D:'F',F:'U',U:'B'}],R:['z',{R:'D',D:'L',L:'U',U:'R'}],L:["z'",{L:'D',D:'R',R:'U',U:'L'}]};
 function crossOnBottom(sol,face){var r=CROSS_ROT[face];return {rot:r[0],moves:sol.split(' ').filter(Boolean).map(m=>(r[1][m[0]]||m[0])+m.slice(1)).join(' ')}}
 
-if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,nxn,applyMoves,solvedCube};
+/* ---------- Xcross solver: shortest cross + one F2L pair ---------- */
+var XC=null;
+function xcInit(){
+  if(XC)return XC;var cs=crossInit(),corners=[],idx={};
+  for(var x=-2;x<=2;x+=4)for(var y=-2;y<=2;y+=4)for(var z=-2;z<=2;z+=4)for(var a=0;a<3;a++){var p=[x,y,z],nm=[0,0,0];nm[a]=p[a]/2;corners.push({p:p,nm:nm})}
+  corners.forEach(function(c,i){idx[c.p.join(',')+'|'+c.nm.join(',')]=i});
+  var tbl=corners.map(function(c){return cs.MV.map(function(mq){var f=mq[0],q=mq[1],ax=FD[f][0],s=FD[f][1],p=c.p.slice(),nm=c.nm.slice();if(s*p[ax]>0){for(var t=0;t<q;t++){p=r90(p,ax,-s);nm=r90(nm,ax,-s)}}return idx[p.join(',')+'|'+nm.join(',')]})});
+  XC={corners:corners,idx:idx,tbl:tbl,prune:{}};return XC;
+}
+function xcPrune(tg){// tg: [slotEdge, corner, e1, e2] -> table over 24^4
+  var xc=xcInit(),cs=crossInit(),k=tg.join(',');if(xc.prune[k])return xc.prune[k];
+  var enc=function(a){return ((a[0]*24+a[1])*24+a[2])*24+a[3]},P=new Int8Array(24*24*24*24).fill(-1),fr=[tg];P[enc(tg)]=0;var d=0;
+  while(fr.length){var nx=[];for(var s of fr)for(var m=0;m<18;m++){var t=[cs.tbl[s[0]][m],xc.tbl[s[1]][m],cs.tbl[s[2]][m],cs.tbl[s[3]][m]],e=enc(t);if(P[e]<0){P[e]=d+1;nx.push(t)}}fr=nx;d++}
+  xc.prune[k]=P;return P;
+}
+/* face: cross colour (U..B). slot: the two side colours, e.g. 'FR'. Returns moves ('' if solved) or null if longer than maxLen */
+function xcrossSolve(scr,face,slot,maxLen){
+  var cs=crossInit(),xc=xcInit();maxLen=maxLen||11;
+  var solved=solvedCube(3),st=cubeState(3,scr);
+  var cub=function(k){return k.p.map(function(v,i){return k.nm[i]?k.nm[i]*2:v}).join(',')};
+  var group=function(set){var g={};set.forEach(function(k){var c=cub(k);(g[c]=g[c]||[]).push(k)});return g};
+  var gs=group(solved),gn=group(st);
+  var eIdx=function(k){return cs.idx[cub(k)+'|'+k.nm.join(',')]},cIdx=function(k){return xc.idx[cub(k)+'|'+k.nm.join(',')]};
+  // find, in grouping g, the sticker of colour `col` on the piece whose colours are exactly `cols`
+  var find=function(g,cols,col){for(var c in g){var ks=g[c];if(ks.length!=cols.length)continue;var cc=ks.map(function(k){return k.c}).sort().join('');if(cc==cols.split('').sort().join(''))return ks.find(function(k){return k.c==col})}};
+  var sides='FRBLUD'.split('').filter(function(c){return c!=face&&c!=OPP[face]});
+  var cross=sides.map(function(s){return [find(gs,face+s,face),find(gn,face+s,face)]});
+  var a=slot[0],b=slot[1];
+  var se=[find(gs,a+b,a),find(gn,a+b,a)],sc=[find(gs,face+a+b,face),find(gn,face+a+b,face)];
+  var tgC=cross.map(function(x){return eIdx(x[0])}),nowC=cross.map(function(x){return eIdx(x[1])});
+  var tgP=[eIdx(se[0]),cIdx(sc[0])],nowP=[eIdx(se[1]),cIdx(sc[1])];
+  var P1=crossPrune(tgC),P2=xcPrune([tgP[0],tgP[1],tgC[0],tgC[1]]),P3=xcPrune([tgP[0],tgP[1],tgC[2],tgC[3]]);
+  var e4=function(a){return ((a[0]*24+a[1])*24+a[2])*24+a[3]};
+  var h=function(s){return Math.max(P1[e4([s[0],s[1],s[2],s[3]])],P2[e4([s[4],s[5],s[0],s[1]])],P3[e4([s[4],s[5],s[2],s[3]])])};
+  var s0=nowC.concat(nowP);if(h(s0)==0)return '';
+  var path=[],AX={U:0,D:0,R:1,L:1,F:2,B:2},ORD='URFDLB';
+  function dfs(s,d,lastF){
+    if(d==0)return h(s)==0;
+    for(var m=0;m<18;m++){var f=cs.MV[m][0];if(f==lastF)continue;if(lastF&&AX[f]==AX[lastF]&&ORD.indexOf(f)<ORD.indexOf(lastF))continue;
+      var t=[cs.tbl[s[0]][m],cs.tbl[s[1]][m],cs.tbl[s[2]][m],cs.tbl[s[3]][m],cs.tbl[s[4]][m],xc.tbl[s[5]][m]];if(h(t)>=d)continue;
+      path.push(m);if(dfs(t,d-1,f))return true;path.pop()}
+    return false}
+  for(var d=h(s0);d<=maxLen;d++){path=[];if(dfs(s0,d,null))return path.map(function(m){return cs.MV[m][0]+(cs.MV[m][1]==3?"'":cs.MV[m][1]==2?'2':'')}).join(' ')}
+  return null;
+}
+var OPP={U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
+
+if(typeof module!='undefined')module.exports={scramble,randomMove,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};

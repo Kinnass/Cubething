@@ -13,7 +13,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode runNumber
-        versionName "2.0.${runNumber}"
+        versionName "1." + String.format("%03d", runNumber)  // build 18 -> 1.018
     }
 
     // A fixed key, so every new build installs over the old one and keeps your times.

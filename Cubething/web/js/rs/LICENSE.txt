@@ -1,0 +1,2 @@
+Built from cubing.js 0.66.1 (https://github.com/cubing/cubing.js), MPL-2.0 OR GPL-3.0-or-later.
+Source: tools/rs-entry.js, build: tools/build-rs.sh
