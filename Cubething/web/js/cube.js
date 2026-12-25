@@ -30,7 +30,50 @@ function sq1(){/* random legal moves on the simulator in sq1.js: every slash is 
     var t=S.turn(st,x,y);if(!S.canSlice(t))continue;st=S.slice(t);out.push('('+x+','+y+')');
   }return out.join(' / ')+' /';
 }
+/* ---------- random-state (WCA) scrambles ----------
+   Every event comes from cubing.js (js/rs/, the same random-state method as the WCA's TNoodle), searched in a worker.
+   A few scrambles per event are kept ready in localStorage, so the next one is there at once, even offline after a restart. */
+var RS=(function(){
+  var EV={'222':'222','333':'333','333oh':'333oh','333bf':'333bf','333fm':'333fm','444':'444','444bf':'444bf','555':'555','555bf':'555bf','666':'666','777':'777',minx:'minx',pyram:'pyram',skewb:'skewb',sq1:'sq1',clock:'clock',fto:'fto'};
+  var KEEP=3,pool={},busy=false,want=[],subs=[],failed=false,waiters={};
+  try{pool=JSON.parse(localStorage.getItem('cl.rsq')||'{}')||{}}catch(e){pool={}}
+  function save(){try{localStorage.setItem('cl.rsq',JSON.stringify(pool))}catch(e){}}
+  function lib(){return typeof window!='undefined'&&window.RSLIB}
+  function q(pz){return pool[pz]||(pool[pz]=[])}
+  function tick(){
+    if(busy||failed||!lib())return;
+    var pz=want.find(function(z){return (waiters[z]||[]).length||q(z).length<KEEP});
+    want=want.filter(function(z){return (waiters[z]||[]).length||q(z).length<KEEP});
+    if(!pz)return;busy=true;
+    lib().get(EV[pz]).then(function(sc){busy=false;sc=String(sc).trim();
+      var w=waiters[pz];if(w&&w.length)w.shift()(sc);else{q(pz).push(sc);save();subs.forEach(function(f){try{f(pz)}catch(e){}})}
+      tick()},function(e){busy=false;giveUp(e)});
+  }
+  function fill(pz){if(!EV[pz])return;if(want.indexOf(pz)<0)want.push(pz);tick()}
+  function giveUp(why){if(failed)return;failed=true;console.warn('random-state scrambler unavailable:',why);
+    Object.keys(waiters).forEach(function(z){(waiters[z]||[]).splice(0).forEach(function(r){r(fallback(z))})});subs.forEach(function(f){try{f(null)}catch(e){}})}
+  if(typeof window!='undefined'){window.addEventListener('rslib-ready',tick);
+    /* a WebView too old for module workers: say so once, then keep the timer usable */
+    window.addEventListener('load',function(){setTimeout(function(){if(!lib())giveUp('library did not load')},15000)})}
+  return {
+    has:function(pz){return !!EV[pz]},
+    ready:function(){return !!lib()&&!failed},failed:function(){return failed},
+    /* a scramble now, or null while one is being made (fill() is already asked for) */
+    take:function(pz){if(!EV[pz])return null;if(failed)return fallback(pz);var a=q(pz),sc=a.length?a.shift():null;if(sc)save();fill(pz);return sc},
+    /* a scramble, waiting for one if needed */
+    get:function(pz){var sc=this.take(pz);if(sc)return Promise.resolve(sc);return new Promise(function(res){(waiters[pz]=waiters[pz]||[]).push(res);fill(pz)})},
+    fill:fill,on:function(f){subs.push(f)},
+    count:function(pz){return q(pz).length}
+  };
+})();
+/* the older random-move generators: used by the node tools, and only if the worker cannot start in this browser */
+function fallback(pz){return randomMove(pz)}
 function scramble(pz,train){
+  if(train&&(pz=='333'||pz=='333oh'))return trainScramble(train);
+  if(typeof window!='undefined'&&RS.has(pz))return RS.take(pz)||'';
+  return randomMove(pz);
+}
+function randomMove(pz,train){
   if(train&&(pz=='333'||pz=='333oh'))return trainScramble(train);
   switch(pz){
     case '222':return nxn(2,11);case '333':case '333oh':return nxn(3,20);
@@ -276,4 +319,4 @@ function xcrossSolve(scr,face,slot,maxLen){
 }
 var OPP={U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
 
-if(typeof module!='undefined')module.exports={scramble,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};
+if(typeof module!='undefined')module.exports={scramble,randomMove,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};

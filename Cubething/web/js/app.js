@@ -375,7 +375,7 @@ function renderTimer(){
   $('#sesName').textContent=s.name;renderStreakBtn();
   $('#pzName').textContent=(PZN[s.puzzle]||s.puzzle)+(sesTrain(s)?' · '+TRN[s.train]:'')+(s.type=='comp'?` · ${v.length%5+1}/5`:'');
   $('#banner').hidden=!timerOnly;
-  $('#scr').textContent=timerOnly?'':curScr;$('#scr').classList.toggle('minx',s.puzzle=='minx');$('#scr').hidden=fm;
+  const pend=!timerOnly&&!curScr&&!sesTrain(s)&&RS.has(s.puzzle)&&!fm;$('#scr').textContent=timerOnly?'':pend?'Generating random-state scramble…':curScr;$('#scr').classList.toggle('pend',pend);$('#scr').classList.toggle('minx',s.puzzle=='minx');$('#scr').hidden=fm;
   $('.scrbar').classList.toggle('off',!!timerOnly);$('.scrbar').hidden=fm;
   tEl.hidden=typing||fm;$('#typeBox').hidden=!typing;$('#fmBox').hidden=!fm;if(fm){$('#fmBox').innerHTML=FMC.box(s);FMC.bindBox($('#fmBox'))}else $('#fmBox').innerHTML='';
   if(T.st=='idle'&&fm){subEl.textContent='';$('#after').innerHTML=''}
@@ -589,9 +589,9 @@ function tools(){
       if(k=='up')uploadSheet();if(k=='so')scrOnly(ses().puzzle);if(k=='sg')scrGen();if(k=='ca')calc();if(k=='cx')crossTool(curScr);if(k=='xc')xcrossTool(curScr&&CN[ses().puzzle]==3?curScr:'');if(k=='mt')metronome()})});
 }
 const toolBack=()=>tools();
-function scrOnly(pz){const sc=scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${pv(pz,sc)?`<div style="margin:14px auto 0;max-width:340px">${pv(pz,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
+async function scrOnly(pz){if(RS.has(pz)&&!RS.count(pz))openSheet('Scramble Only','<p class="mut" style="text-align:center;margin:30px 0">Generating random-state scramble…</p>',()=>{},{back:toolBack});const sc=RS.has(pz)?await RS.get(pz):scramble(pz),n=CN[pz];openSheet('Scramble Only',`<select id="soP">${PZ.map(([k,t])=>`<option value="${k}" ${k==pz?'selected':''}>${t}</option>`).join('')}</select><div class="scrl" style="font-size:18px;margin-top:12px;white-space:${pz=='minx'?'pre-line':'normal'}">${esc(sc)}</div>${pv(pz,sc)?`<div style="margin:14px auto 0;max-width:340px">${pv(pz,sc)}</div>`:''}<div class="row" style="margin-top:14px"><button id="soC" class="btn tint">${I(IC.copy)}Copy</button><span class="sp"></span><button id="soN" class="btn pri">Next</button></div>`,sh=>{$('#soP',sh).onchange=e=>scrOnly(e.target.value);$('#soN',sh).onclick=()=>scrOnly($('#soP',sh).value);$('#soC',sh).onclick=()=>copy(sc)},{back:toolBack})}
 function scrGen(){let L=[];const opts=PZ.map(([k,t])=>`<option value="${k}" ${k==ses().puzzle?'selected':''}>${t}</option>`).join('')+TRAIN.map(([k,t])=>`<option value="t:${k}">3x3 ${t}</option>`).join('');
-  openSheet('Scramble Generator',`<div class="row"><select id="sgP" style="flex:1 1 160px">${opts}</select><input id="sgN" type="number" min="1" max="100" value="5" style="width:84px" aria-label="How many"><button id="sgG" class="btn pri">Generate</button></div><div id="sgOut" style="margin-top:12px"></div>`,sh=>{$('#sgG',sh).onclick=()=>{const p=$('#sgP',sh).value,n=Math.max(1,Math.min(100,+$('#sgN',sh).value||5));L=Array.from({length:n},()=>p.startsWith('t:')?trainScramble(p.slice(2)):scramble(p));$('#sgOut',sh).innerHTML=`<div class="scrl"><ol>${L.map(x=>`<li style="white-space:${p=='minx'?'pre-line':'normal'}">${esc(x)}</li>`).join('')}</ol></div><div class="row" style="margin-top:10px"><button id="sgC" class="btn tint">${I(IC.copy)}Copy all</button>${AB?`<button id="sgS" class="btn tint">${I(IC.share)}Share</button>`:''}</div>`;const t=L.map((x,i)=>`${i+1}. ${x}`).join('\n');$('#sgC',sh).onclick=()=>copy(t);const ss=$('#sgS',sh);if(ss)ss.onclick=()=>share(t)}},{back:toolBack})}
+  openSheet('Scramble Generator',`<div class="row"><select id="sgP" style="flex:1 1 160px">${opts}</select><input id="sgN" type="number" min="1" max="100" value="5" style="width:84px" aria-label="How many"><button id="sgG" class="btn pri">Generate</button></div><div id="sgOut" style="margin-top:12px"></div>`,sh=>{$('#sgG',sh).onclick=async()=>{const p=$('#sgP',sh).value,n=Math.max(1,Math.min(100,+$('#sgN',sh).value||5)),g=$('#sgG',sh);if(g.disabled)return;g.disabled=true;L=[];try{for(let i=0;i<n;i++){$('#sgOut',sh).innerHTML=`<p class="mut">Generating ${i+1} / ${n}…</p>`;L.push(p.startsWith('t:')?trainScramble(p.slice(2)):RS.has(p)?await RS.get(p):scramble(p))}}finally{g.disabled=false}if(!$('#sgOut',sh).isConnected)return;$('#sgOut',sh).innerHTML=`<div class="scrl"><ol>${L.map(x=>`<li style="white-space:${p=='minx'?'pre-line':'normal'}">${esc(x)}</li>`).join('')}</ol></div><div class="row" style="margin-top:10px"><button id="sgC" class="btn tint">${I(IC.copy)}Copy all</button>${AB?`<button id="sgS" class="btn tint">${I(IC.share)}Share</button>`:''}</div>`;const t=L.map((x,i)=>`${i+1}. ${x}`).join('\n');$('#sgC',sh).onclick=()=>copy(t);const ss=$('#sgS',sh);if(ss)ss.onclick=()=>share(t)}},{back:toolBack})}
 function calc(){openSheet('Calculator',`<p class="mut" style="margin-top:0">Times separated by spaces, commas or new lines. DNF for a DNF, add + for a +2 (11.42+).</p><textarea id="caI" placeholder="12.74 11.97 11.80 13.79 11.11"></textarea><div id="caO" class="sg"></div>`,sh=>{const run=()=>{const v=$('#caI',sh).value.split(/[\s,]+/).filter(Boolean).map(t=>{const r=/^dnf$/i.test(t)?{t:0,p:2}:parseTime(/^\d+$/.test(t)?t+'.0':t);return r?(r.p==2?Infinity:r.t+(r.p?2000:0)):null}).filter(x=>x!=null);const ok=v.filter(isFinite);$('#caO',sh).innerHTML=[['COUNT',String(v.length)],['AVERAGE',fmt(avgOf(v))],['MEAN',fmt(meanOf(v))],['BEST',fmt(ok.length?Math.min(...ok):NaN)],['WORST',fmt(v.length?Math.max(...v):NaN)]].map(([k,x])=>`<div class="card"><span class="cap">${k}</span><div class="big" style="font-size:24px">${x}</div></div>`).join('')};$('#caI',sh).oninput=run;run()},{back:toolBack})}
 /* Xcross trainer / solver: shortest cross + one F2L pair for every slot */
 function xcrossTool(scr){
@@ -616,12 +616,12 @@ function xcrossTool(scr){
         else{sm.style.fontFamily='var(--mono)';sm.style.color='var(--ink)';sm.textContent=txt}}
       setTimeout(next,20)};setTimeout(next,40)};
   const bind=sh=>{
-    $('#xcNew',sh).onclick=()=>{$('#xcI',sh).value=scramble('333');solve(sh)};
+    $('#xcNew',sh).onclick=async()=>{$('#xcI',sh).value='Generating…';$('#xcI',sh).value=await RS.get('333');solve(sh)};
     $('#xcCur',sh).onclick=()=>{$('#xcI',sh).value=curScr;solve(sh)};
     $('#xcGo',sh).onclick=()=>solve(sh);
     $$('#xcF [data-f]',sh).forEach(b=>b.onclick=()=>{face=b.dataset.f;LS.set('cl.xcF',face);$$('#xcF button',sh).forEach(x=>x.classList.toggle('on',x==b));solve(sh)});
     $('#xcH',sh).onclick=e=>{hide=!hide;LS.set('cl.xcH',hide);e.currentTarget.setAttribute('aria-pressed',hide);solve(sh)};
-    if(!scr)$('#xcI',sh).value=scramble('333');solve(sh)};
+    if(!scr){const xi=$('#xcI',sh);xi.value=scramble('333');if(!xi.value)RS.get('333').then(v=>{if(xi.isConnected&&!xi.value){xi.value=v;solve(sh)}})}solve(sh)};
   openSheet('Xcross Trainer',body(),bind,{back:toolBack});
 }
 function crossTool(scr){
@@ -776,12 +776,11 @@ function streakInfo(){const today=dayKey(Date.now()),mk=state.solves.length+'|'+
   const from=days.has(today)?today:dayBack(today,1);let cur=0;while(days.has(dayBack(from,cur)))cur++;
   let best=0,run=0,prev=null;for(const k of [...days].sort()){run=prev&&dayBack(k,1)==prev?run+1:1;if(run>best)best=run;prev=k}
   return stkMemo={mk,cur,best,today:days.has(today),days,total:days.size}}
-/* the same scramble for everyone on the same day: a seeded random source */
-function seeded(seed,fn){let h=1779033703^seed.length;for(let i=0;i<seed.length;i++){h=Math.imul(h^seed.charCodeAt(i),3432918353);h=h<<13|h>>>19}
-  let a=h>>>0;const r=Math.random;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-  try{return fn()}finally{Math.random=r}}
 const dailyPz=()=>{const p=ses().puzzle;return p=='333fm'?'333':p};
-const dailyScr=(pz,k)=>seeded('cubetime-daily|'+(k||dayKey(Date.now()))+'|'+pz,()=>scramble(pz));
+/* the daily scramble: one random-state scramble per day and event, kept once made ('' while it is being made) */
+function dailyScr(pz,k,got){k=k||dayKey(Date.now());const D=LS.get('cl.daily',{}),id=k+'|'+pz;if(D[id])return D[id];
+  const sc=got||(RS.has(pz)?RS.take(pz):scramble(pz));if(!sc)return '';
+  for(const x of Object.keys(D))if(x.slice(0,10)<dayBack(k,3))delete D[x];D[id]=sc;LS.set('cl.daily',D);return sc}
 const dailyOf=(pz,k)=>state.solves.filter(x=>x.dly==k&&x.pz==pz).sort((a,b)=>a.d-b.d)[0];
 let dailyArm=null;
 const FLAME='<path d="M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.2-5.3 3.6-7.4.3 1.6 1.2 2.6 2.2 3.1C11.4 7.4 12.7 4.4 15.5 2.5c-.4 2.9.9 4.6 2 6.4 1 1.6 1 3.4 1 4.6 0 4.4-2.6 8-6.5 8z"/>';
@@ -791,6 +790,8 @@ function renderStreakBtn(){const b=$('#todayBtn');if(!b)return;const st=streakIn
 function untilMidnight(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.max(0,Math.floor((m-n)/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0'))}
 function todaySheet(){
   const st=streakInfo(),today=dayKey(Date.now()),pz=dailyPz(),sc=dailyScr(pz),mine=dailyOf(pz,today);
+  if(!sc){openSheet('Today','<p class="mut" style="text-align:center;margin:30px 0">Generating today’s random-state scramble…</p>',()=>{});
+    RS.get(pz).then(v=>{dailyScr(pz,today,v);const t=$('#sheet .sh-h h3');if($('#sheet').classList.contains('on')&&t&&t.textContent=='Today')todaySheet()});return}
   const wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const week=[6,5,4,3,2,1,0].map(n=>{const k=dayBack(today,n),d=new Date(k+'T12:00:00');return `<div class="wk ${st.days.has(k)?'on':''} ${n==0?'now':''}"><i>${st.days.has(k)?`<svg viewBox="0 0 24 24">${FLAME}</svg>`:''}</i><span>${wd[d.getDay()]}</span></div>`}).join('');
   const msg=st.today?(st.cur>1?'Done for today. See you tomorrow!':'Streak started. Come back tomorrow!'):st.cur?'Save a solve today to keep it going.':'Save a solve today to start one.';
@@ -802,7 +803,7 @@ function todaySheet(){
       <div style="text-align:right"><div class="cap mut">BEST</div><b>${st.best}</b></div></div>
       <div class="wkrow">${week}</div></div>
     <div class="card" style="margin-top:12px"><div class="row"><b style="font-size:18px;flex:1">Daily scramble</b><span class="chip">${esc(PZN[pz]||pz)}</span></div>
-      <div class="row" style="align-items:flex-end;margin-top:6px"><div class="mut" style="flex:1;font-size:14px">Same scramble for everyone today. The first try counts.</div>
+      <div class="row" style="align-items:flex-end;margin-top:6px"><div class="mut" style="flex:1;font-size:14px">A new random-state scramble every day. The first try counts.</div>
         <div style="text-align:center"><div class="cdn" id="dCount">${cd.map(x=>`<b>${x}</b>`).join('<span>:</span>')}</div><div class="mut" style="font-size:12px">until a new one</div></div></div>
       <div class="scrl ${pz=='minx'?'minx':''}" style="margin-top:12px">${esc(sc)}</div>
       ${pv(pz,sc)?`<div style="margin:12px auto 0;max-width:260px">${pv(pz,sc)}</div>`:''}
@@ -984,7 +985,8 @@ window.CL={$,$$,esc,I,IC,LS,toast,go,openSheet,closeSheet,copy,buzz,beep,fmt,she
 if(window.FMC){FMC.init({ses,solvesOf,val,lab,fmt:x=>fmt(x),renderTimer:()=>{if(ui.tab=='timer')renderTimer()},curScr:()=>curScr,openSheet,closeSheet,toast,ask,copy,
   addFm(o){const so={id:rid(),sid:o.sid,t:o.t,p:o.p,fm:o.fm,d:Date.now(),s:o.s,pz:'333fm',sol:o.sol,steps:o.steps,dur:o.dur};if(o.c)so.c=o.c;putSolve(so);lastId=so.id;
     if(!o.own&&o.sid==S.cur){if(curScr)prevScrs.push(curScr);curScr=genScr()}}})}
-applyTheme();curScr=genScr();render();if(window.FMC&&fmSes(ses()))FMC.resume();
+RS.on(()=>{if(!timerOnly&&!curScr&&T.st=='idle'&&!sesTrain(ses())){curScr=genScr();if(curScr&&ui.tab=='timer')renderTimer()}});
+applyTheme();curScr=genScr();render();[...new Set(state.sessions.map(x=>x.puzzle))].forEach(z=>RS.fill(z));if(window.FMC&&fmSes(ses()))FMC.resume();
 /* an export shared to CubeTime from another app ("Share" or "Open with") */
 window.onSharedImport=()=>{let t='';try{t=AB&&AB.takeShared?AB.takeShared():''}catch(e){}if(!t)return;
   try{toast(bulk(()=>importBackup(t)),6000);lastId=null;render()}catch(e){toast('Couldn’t find any solve times in what was shared',4000)}};
