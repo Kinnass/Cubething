@@ -66,13 +66,13 @@ end
 local layouts = {
 	Sedan = function(add, spot, body, plate)
 		add("Chassis", v3(18, 2.2, 7.8), CFrame.new(0, 2.4, 0), body)
-		spot("Hood", v3(5, 0.4, 7.4), CFrame.new(6.2, 3.7, 0), body)
-		spot("Trunk", v3(3.6, 0.4, 7.4), CFrame.new(-7, 3.7, 0), body)
-		spot("LeftDoor", v3(6, 1.9, 0.3), CFrame.new(-0.6, 2.5, -4.05), body)
-		spot("RightDoor", v3(6, 1.9, 0.3), CFrame.new(-0.6, 2.5, 4.05), body)
+		spot("Hood", v3(9.4, 3.8, 0), v3(5, 0.4, 7.4), CFrame.new(6.2, 3.7, 0), body)
+		spot("Trunk", v3(-9.4, 3.8, 0), v3(3.6, 0.4, 7.4), CFrame.new(-7, 3.7, 0), body)
+		spot("LeftDoor", v3(1.5, 3.6, -4.6), v3(6, 1.9, 0.3), CFrame.new(-0.6, 2.5, -4.05), body)
+		spot("RightDoor", v3(1.5, 3.6, 4.6), v3(6, 1.9, 0.3), CFrame.new(-0.6, 2.5, 4.05), body)
 		cabin(add, body, -0.8, 8.6)
 		add("FrontSeat", v3(1.8, 1, 6), CFrame.new(1, 4, 0), Color3.fromRGB(70, 58, 50), Enum.Material.Fabric)
-		spot("BackSeat", v3(2, 1.2, 6), CFrame.new(-3.4, 4.1, 0), Color3.fromRGB(70, 58, 50), Enum.Material.Fabric)
+		spot("BackSeat", v3(-5, 4.6, 4.6), v3(2, 1.2, 6), CFrame.new(-3.4, 4.1, 0), Color3.fromRGB(70, 58, 50), Enum.Material.Fabric)
 		wheels(add, 5.6, -5.6, 3.9)
 		lightsAndPlates(add, 9.05, -9.05, plate)
 		return v3(1, 4.5, 1.7)
@@ -80,13 +80,13 @@ local layouts = {
 
 	Van = function(add, spot, body, plate)
 		add("Chassis", v3(20, 2.2, 7.8), CFrame.new(0, 2.4, 0), body)
-		spot("Hood", v3(3.4, 0.4, 7.4), CFrame.new(8.1, 3.7, 0), body)
+		spot("Hood", v3(10.4, 3.8, 0), v3(3.4, 0.4, 7.4), CFrame.new(8.1, 3.7, 0), body)
 		cabin(add, body, 3.6, 5.4)
 		add("CargoBox", v3(10.6, 5.6, 7.8), CFrame.new(-4.5, 6.2, 0), body)
-		spot("LeftPanel", v3(7, 3.6, 0.3), CFrame.new(-4.6, 6, -4.05), body)
-		spot("RightPanel", v3(7, 3.6, 0.3), CFrame.new(-4.6, 6, 4.05), body)
-		spot("RearDoors", v3(0.3, 4.6, 6.8), CFrame.new(-9.95, 6.1, 0), body)
-		spot("RoofRack", v3(6, 1.4, 5), CFrame.new(-4.6, 9.7, 0), WOOD, Enum.Material.WoodPlanks)
+		spot("LeftPanel", v3(-6.4, 4.4, -4.8), v3(7, 3.6, 0.3), CFrame.new(-4.6, 6, -4.05), body)
+		spot("RightPanel", v3(-4.6, 4.4, 4.8), v3(7, 3.6, 0.3), CFrame.new(-4.6, 6, 4.05), body)
+		spot("RearDoors", v3(-10.6, 4.4, 0), v3(0.3, 4.6, 6.8), CFrame.new(-9.95, 6.1, 0), body)
+		spot("RoofRack", v3(1, 4.8, -4.8), v3(6, 1.4, 5), CFrame.new(-4.6, 9.7, 0), WOOD, Enum.Material.WoodPlanks)
 		add("FrontSeat", v3(1.8, 1, 6), CFrame.new(3, 4, 0), Color3.fromRGB(70, 58, 50), Enum.Material.Fabric)
 		wheels(add, 6.2, -6.2, 3.9)
 		lightsAndPlates(add, 10.05, -10.05, plate)
@@ -95,16 +95,16 @@ local layouts = {
 
 	Pickup = function(add, spot, body, plate)
 		add("Chassis", v3(20, 2.2, 7.8), CFrame.new(0, 2.4, 0), body)
-		spot("Hood", v3(4.6, 0.4, 7.4), CFrame.new(7.4, 3.7, 0), body)
+		spot("Hood", v3(10.4, 3.8, 0), v3(4.6, 0.4, 7.4), CFrame.new(7.4, 3.7, 0), body)
 		cabin(add, body, 2.4, 5.4)
-		spot("LeftDoor", v3(4.4, 1.9, 0.3), CFrame.new(2.4, 2.5, -4.05), body)
-		spot("RightDoor", v3(4.4, 1.9, 0.3), CFrame.new(2.4, 2.5, 4.05), body)
+		spot("LeftDoor", v3(3.4, 3.6, -4.6), v3(4.4, 1.9, 0.3), CFrame.new(2.4, 2.5, -4.05), body)
+		spot("RightDoor", v3(3.4, 3.6, 4.6), v3(4.4, 1.9, 0.3), CFrame.new(2.4, 2.5, 4.05), body)
 		add("BedWall", v3(9.4, 1.6, 0.4), CFrame.new(-5.2, 4.3, -3.7), body)
 		add("BedWall", v3(9.4, 1.6, 0.4), CFrame.new(-5.2, 4.3, 3.7), body)
 		add("Tailgate", v3(0.4, 1.6, 7.4), CFrame.new(-9.8, 4.3, 0), body)
-		spot("CrateA", v3(2.6, 2.6, 2.6), CFrame.new(-1.9, 4.8, -1.7), WOOD, Enum.Material.WoodPlanks)
-		spot("CrateB", v3(2.6, 2.6, 2.6), CFrame.new(-5, 4.8, 1.6), WOOD, Enum.Material.WoodPlanks)
-		spot("CrateC", v3(2.6, 2.6, 2.6), CFrame.new(-8, 4.8, -1.2), WOOD, Enum.Material.WoodPlanks)
+		spot("CrateA", v3(-2.2, 4.6, -4.6), v3(2.6, 2.6, 2.6), CFrame.new(-1.9, 4.8, -1.7), WOOD, Enum.Material.WoodPlanks)
+		spot("CrateB", v3(-5, 4.6, 4.6), v3(2.6, 2.6, 2.6), CFrame.new(-5, 4.8, 1.6), WOOD, Enum.Material.WoodPlanks)
+		spot("CrateC", v3(-8.2, 4.6, -4.6), v3(2.6, 2.6, 2.6), CFrame.new(-8, 4.8, -1.2), WOOD, Enum.Material.WoodPlanks)
 		add("FrontSeat", v3(1.8, 1, 6), CFrame.new(1.8, 4, 0), Color3.fromRGB(70, 58, 50), Enum.Material.Fabric)
 		wheels(add, 6.2, -6.2, 3.9)
 		lightsAndPlates(add, 10.05, -10.05, plate)
@@ -162,9 +162,11 @@ function VehicleBuilder.build(traveler, cframe, look, parent)
 	model.PrimaryPart = root
 
 	local car = { model = model, spots = {} }
-	local function spot(id, size, offset, color, material)
+	-- `reach` is where a player stands to use the spot, just outside the car.
+	local function spot(id, reach, size, offset, color, material)
 		local part = add(id, size, offset, color:Lerp(Color3.new(1, 1, 1), 0.06), material)
-		car.spots[id] = { part = part }
+		local handle = Build.make("Attachment", { Name = "Reach", CFrame = offset:ToObjectSpace(CFrame.new(reach)) }, part)
+		car.spots[id] = { part = part, handle = handle }
 	end
 
 	local seat = layouts[vehicle.model](add, spot, body, vehicle.plate)
@@ -173,8 +175,8 @@ function VehicleBuilder.build(traveler, cframe, look, parent)
 	for _, entry in spec.spots do
 		local slot = car.spots[entry.id]
 		slot.label = entry.label
-		slot.scan = Build.prompt(slot.part, "Scan", entry.label, "UV scan", Enum.KeyCode.E, 0.8, 7)
-		slot.pry = Build.prompt(slot.part, "Pry", entry.label, "Pry open", Enum.KeyCode.F, 2, 7)
+		slot.scan = Build.prompt(slot.handle, "Scan", entry.label, "UV scan", Enum.KeyCode.E, 0.8, 7)
+		slot.pry = Build.prompt(slot.handle, "Pry", entry.label, "Pry open", Enum.KeyCode.F, 2, 7)
 		slot.pry.UIOffset = Vector2.new(0, 76)
 		slot.scan.Enabled = false
 		slot.pry.Enabled = false
@@ -185,13 +187,23 @@ function VehicleBuilder.build(traveler, cframe, look, parent)
 	car.papers = Build.prompt(window, "Papers", "Driver", "Check papers", Enum.KeyCode.E, 0, 9)
 	car.papers.Enabled = false
 
+	-- Clients wait for this many parts before animating, in case some arrive late.
+	local parts = 0
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	model:SetAttribute("PartCount", parts)
+
 	model:PivotTo(cframe)
 	model.Parent = parent
 	return car
 end
 
-function VehicleBuilder.setPrompts(car, enabled)
-	car.papers.Enabled = enabled
+-- Papers come first; the hiding places unlock once they have been checked.
+function VehicleBuilder.setPrompts(car, papers, enabled)
+	car.papers.Enabled = papers
 	for _, slot in car.spots do
 		if not slot.opened then
 			slot.scan.Enabled = enabled
@@ -216,6 +228,17 @@ function VehicleBuilder.say(car, text)
 			car.speech.Enabled = false
 		end
 	end)
+end
+
+function VehicleBuilder.fadeOut(car, seconds)
+	for step = 1, 10 do
+		task.wait(seconds / 10)
+		for _, part in car.model:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Transparency = math.max(part.Transparency, step / 10)
+			end
+		end
+	end
 end
 
 local function tag(slot, text, color)

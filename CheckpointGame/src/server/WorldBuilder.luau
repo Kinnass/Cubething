@@ -116,14 +116,16 @@ local function spikes(folder)
 	strip.Parent = folder
 
 	local lever = Build.part(folder, "SpikeLever", v3(2, 3.6, 2), cf(Config.Road.LeverX, 1.8, 16), rgb(226, 176, 40), Material.Metal)
-	Build.sign(lever, Enum.NormalId.Front, "SPIKES", rgb(30, 30, 30), nil, 40)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left } do
+		Build.sign(lever, face, "SPIKES", rgb(30, 30, 30), nil, 40)
+	end
 	Build.part(folder, "LeverKnob", v3(0.5, 1.6, 0.5), cf(Config.Road.LeverX, 4.3, 16) * CFrame.Angles(math.rad(20), 0, 0), RED)
 	local prompt = Build.prompt(lever, "Deploy", "Spike strip", "DEPLOY!", Enum.KeyCode.E, 0, 12)
 	prompt.Enabled = false
 
 	local function raise(up)
 		for _, tooth in teeth do
-			local at = tooth.Position
+			local at = tooth.CFrame.Position
 			tooth.CFrame = cf(at.X, if up then 0.7 else -0.6, at.Z) * CFrame.Angles(0, 0, math.rad(45))
 		end
 	end
@@ -133,7 +135,7 @@ end
 local function scale(folder)
 	local post = Build.part(folder, "ScalePost", v3(0.8, 9, 0.8), cf(-13, 4.5, -15), STEEL, Material.Metal)
 	post.CanCollide = false
-	local board = Build.part(folder, "ScaleBoard", v3(9, 3.4, 0.6), cf(-13, 9.6, -15), rgb(24, 26, 28))
+	local board = Build.part(folder, "ScaleBoard", v3(9, 3.4, 0.6), cf(-13, 9.6, -14.2), rgb(24, 26, 28))
 	-- Faces the booth, on the far side of the road.
 	return Build.sign(board, Enum.NormalId.Back, "SCALE\n---- kg", rgb(255, 170, 60), rgb(24, 26, 28), 40)
 end

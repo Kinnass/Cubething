@@ -31,7 +31,7 @@
         "$properties": {
           "Anchored": true,
           "Size": [900, 4, 500],
-          "Position": [0, -2, 0],
+          "CFrame": [0, -2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Color": [0.36, 0.42, 0.33],
           "Material": "Grass",
           "TopSurface": "Smooth",
@@ -43,7 +43,7 @@
         "$properties": {
           "Anchored": true,
           "Size": [10, 0.4, 10],
-          "Position": [-14, 0.2, 40],
+          "CFrame": [16, 0.3, 40, 1, 0, 0, 0, 1, 0, 0, 0, 1],
           "Color": [0.45, 0.45, 0.45],
           "Material": "Concrete",
           "Neutral": true,

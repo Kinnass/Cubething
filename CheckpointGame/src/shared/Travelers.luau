@@ -1,4 +1,4 @@
--- Generates one traveller: documents, vehicle and whatever they are hiding.
+-- Generates one traveler: documents, vehicle and whatever they are hiding.
 -- Pure logic. The result stays on the server; clients only ever get `docs`.
 local Catalog = require(script.Parent.Catalog)
 local Config = require(script.Parent.Config)

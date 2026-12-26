@@ -11,11 +11,11 @@ local MONTHS = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", 
 Rules.Kinds = {
 	{ id = "ExpiredPassport", day = 1, text = "Passport must not be expired.", fault = "The passport was expired." },
 	{ id = "NameMismatch", day = 1, text = "Names on passport and permit must match exactly.", fault = "The names didn't match." },
-	{ id = "PlateMismatch", day = 2, text = "Permit plate must match the plate on the car.", fault = "The licence plate didn't match." },
-	{ id = "ColorMismatch", day = 2, text = "Permit colour must match the car.", fault = "The car was the wrong colour." },
+	{ id = "PlateMismatch", day = 2, text = "Permit plate must match the plate on the car.", fault = "The license plate didn't match." },
+	{ id = "ColorMismatch", day = 2, text = "Permit color must match the car.", fault = "The car was the wrong color." },
 	{ id = "Overweight", day = 3, text = "Scale may differ from the manifest by 50 kg at most.", fault = "The car was far heavier than declared." },
 	{ id = "WrongStamp", day = 4, text = "Passport stamp must belong to the holder's country.", fault = "The passport stamp was from another country." },
-	{ id = "BannedCountry", day = 5, text = "No entry from countries banned today.", fault = "Travellers from that country are banned today." },
+	{ id = "BannedCountry", day = 5, text = "No entry from countries banned today.", fault = "Travelers from that country are banned today." },
 }
 
 function Rules.formatDate(date)
