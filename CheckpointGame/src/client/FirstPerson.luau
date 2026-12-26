@@ -20,6 +20,7 @@ local USING = cf(0.62, -0.72, -1.7) * CFrame.Angles(0.1, 0.08, 0)
 
 local tools = {}
 local using -- "Scan" or "Pry" while that button is held
+local heldPrompt
 local ready = false
 
 local function newTool(name, parent)
@@ -122,15 +123,20 @@ function FirstPerson.start(gui)
 
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
 		if tools[prompt.Name] then
-			using = prompt.Name
+			using, heldPrompt = prompt.Name, prompt
 		end
 	end)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(function()
-		using = nil
+		using, heldPrompt = nil, nil
 	end)
 
 	local stride, lastCharacter = 0, nil
 	RunService:BindToRenderStep("FirstPerson", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		-- Prying a panel open removes its prompt, and then the release may never be reported.
+		if heldPrompt and (heldPrompt.Parent == nil or not heldPrompt.Enabled) then
+			using, heldPrompt = nil, nil
+		end
+
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local walking = 0

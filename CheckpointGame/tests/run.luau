@@ -298,7 +298,7 @@ local function playCar(style)
 				break
 			end
 		end
-		if not dumped.scan then
+		if not dumped.scan and part.Reach:FindFirstChild("Scan") then
 			dumped.scan = true
 			-- Hold the scan button long enough for the lamp to come up.
 			Mock.services.ProximityPromptService.PromptButtonHoldBegan:Fire(part.Reach.Scan)
@@ -310,7 +310,13 @@ local function playCar(style)
 			Mock.services.ProximityPromptService.PromptButtonHoldBegan:Fire(part.Reach.Pry)
 			Mock.advance(1)
 			dump3d("pry")
-			Mock.services.ProximityPromptService.PromptButtonHoldEnded:Fire(part.Reach.Pry)
+			-- The prompt disappears while held, as it does when a panel opens. The crowbar must go away.
+			local bar = Workspace.CurrentCamera.ViewModel.PryBar
+			check("crowbar is raised while prying", bar.CFrame.Position.Y > -1.5, bar.CFrame.Position)
+			part.Reach.Pry.Enabled = false
+			Mock.advance(1)
+			check("crowbar never gets stuck", bar.CFrame.Position.Y < -4, bar.CFrame.Position)
+			part.Reach.Pry.Enabled = true
 		end
 	end
 	if not dumped.evidence and found then
@@ -387,30 +393,38 @@ for day = 1, 9 do
 end
 check("progress is saved", Mock.saved.player_1 and Mock.saved.player_1.day == 10)
 
+-- Who runs is random, so keep playing until it has happened.
 local chased = 0
-for _ = 1, 4 do
+for _ = 1, 10 do
 	local _, _, count = playShift("chase")
 	chased += count
+	if chased > 0 then
+		break
+	end
 end
 check("runaways happen and can be caught", chased > 0, chased)
 flushErrors("chases")
 
-local escapes = #Mock.sent
-playShift("slow")
-playShift("slow")
-check("runaways can escape", (function()
-	for i = escapes, #Mock.sent do
-		if Mock.sent[i].args[3] == "SMUGGLER ESCAPED" then
-			return true
-		end
+for _ = 1, 10 do
+	playShift("slow")
+	if lastToast("SMUGGLER ESCAPED") then
+		break
 	end
-	return false
-end)())
+end
+check("runaways can escape", lastToast("SMUGGLER ESCAPED"))
 flushErrors("escapes")
 
 do
-	local dayBefore, moneyBefore = profile().day, profile().money
-	local report = playShift("careless")
+	-- Approving everything survives by luck about once in 500 shifts, so allow another go.
+	local dayBefore, moneyBefore, report
+	for _ = 1, 4 do
+		dayBefore, moneyBefore = profile().day, profile().money
+		report = playShift("careless")
+		check("a shift passes only with fewer than three mistakes", report.passed == (report.mistakes < Config.MaxMistakes), report.mistakes)
+		if not report.passed then
+			break
+		end
+	end
 	check("three mistakes suspend the shift", not report.passed and report.mistakes == Config.MaxMistakes)
 	check("a failed day is not skipped", profile().day == dayBefore)
 	check("pay is never negative", report.pay >= 0 and profile().money >= moneyBefore)
