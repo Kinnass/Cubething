@@ -3,59 +3,155 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
+      "Shared": {
+        "$path": "src/shared"
+      },
       "Remotes": {
         "$className": "Folder",
-        "State": { "$className": "RemoteEvent" },
-        "Profile": { "$className": "RemoteEvent" },
-        "Toast": { "$className": "RemoteEvent" },
-        "OpenPanel": { "$className": "RemoteEvent" },
-        "Report": { "$className": "RemoteEvent" },
-        "Ready": { "$className": "RemoteEvent" },
-        "Decide": { "$className": "RemoteEvent" },
-        "Buy": { "$className": "RemoteEvent" }
+        "State": {
+          "$className": "RemoteEvent"
+        },
+        "Profile": {
+          "$className": "RemoteEvent"
+        },
+        "Toast": {
+          "$className": "RemoteEvent"
+        },
+        "OpenPanel": {
+          "$className": "RemoteEvent"
+        },
+        "Report": {
+          "$className": "RemoteEvent"
+        },
+        "Ready": {
+          "$className": "RemoteEvent"
+        },
+        "Decide": {
+          "$className": "RemoteEvent"
+        },
+        "Buy": {
+          "$className": "RemoteEvent"
+        }
       }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
+      "$properties": {
+        "CameraMode": "LockFirstPerson"
+      },
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "Workspace": {
-      "$properties": { "StreamingEnabled": false },
+      "$properties": {
+        "StreamingEnabled": false
+      },
       "Ground": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
-          "Size": [900, 4, 500],
-          "CFrame": [0, -2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-          "Color": [0.36, 0.42, 0.33],
-          "Material": "Grass",
-          "TopSurface": "Smooth",
-          "BottomSurface": "Smooth"
+          "Size": [
+            640,
+            4,
+            110
+          ],
+          "CFrame": [
+            0,
+            -2.8,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Transparency": 1,
+          "CastShadow": false
         }
       },
       "Spawn": {
         "$className": "SpawnLocation",
         "$properties": {
           "Anchored": true,
-          "Size": [10, 0.4, 10],
-          "CFrame": [16, 0.3, 40, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-          "Color": [0.45, 0.45, 0.45],
+          "Size": [
+            10,
+            0.4,
+            10
+          ],
+          "CFrame": [
+            20,
+            0.3,
+            44,
+            0.64279,
+            0,
+            0.76604,
+            0,
+            1,
+            0,
+            -0.76604,
+            0,
+            0.64279
+          ],
+          "Color": [
+            0.45,
+            0.45,
+            0.45
+          ],
           "Material": "Concrete",
           "Neutral": true,
-          "TopSurface": "Smooth"
+          "TopSurface": "Smooth",
+          "Transparency": 1,
+          "CastShadow": false,
+          "CanCollide": false
+        }
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true,
+          "GrassLength": 0.45
         }
       }
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 7.5,
-        "Brightness": 2.2,
-        "OutdoorAmbient": [0.5, 0.52, 0.56]
+        "Technology": "Future",
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.15,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ClockTime": 8.4,
+        "GeographicLatitude": 38,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0.1,
+        "Ambient": [
+          0.24,
+          0.25,
+          0.28
+        ],
+        "OutdoorAmbient": [
+          0.4,
+          0.43,
+          0.46
+        ]
+      }
+    },
+    "MaterialService": {
+      "$properties": {
+        "Use2022Materials": true
       }
     }
   }

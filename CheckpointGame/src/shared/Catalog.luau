@@ -21,12 +21,35 @@ Catalog.LastNames = {
 }
 
 Catalog.Colors = {
-	{ name = "Red", color = Color3.fromRGB(160, 48, 42) },
-	{ name = "Blue", color = Color3.fromRGB(52, 88, 142) },
-	{ name = "Green", color = Color3.fromRGB(62, 106, 70) },
-	{ name = "White", color = Color3.fromRGB(224, 222, 212) },
-	{ name = "Yellow", color = Color3.fromRGB(212, 168, 56) },
-	{ name = "Black", color = Color3.fromRGB(42, 42, 46) },
+	{ name = "Red", color = Color3.fromRGB(142, 46, 38) },
+	{ name = "Blue", color = Color3.fromRGB(58, 92, 128) },
+	{ name = "Green", color = Color3.fromRGB(74, 98, 66) },
+	{ name = "White", color = Color3.fromRGB(212, 206, 190) },
+	{ name = "Yellow", color = Color3.fromRGB(206, 150, 52) },
+	{ name = "Black", color = Color3.fromRGB(44, 44, 46) },
+}
+
+Catalog.Skins = {
+	Color3.fromRGB(236, 200, 168),
+	Color3.fromRGB(212, 166, 130),
+	Color3.fromRGB(168, 120, 86),
+	Color3.fromRGB(110, 76, 56),
+}
+
+Catalog.Hair = {
+	Color3.fromRGB(48, 36, 28),
+	Color3.fromRGB(96, 66, 40),
+	Color3.fromRGB(26, 24, 26),
+	Color3.fromRGB(150, 146, 140),
+	Color3.fromRGB(150, 84, 44),
+}
+
+Catalog.Coats = {
+	Color3.fromRGB(84, 92, 74),
+	Color3.fromRGB(92, 70, 52),
+	Color3.fromRGB(70, 84, 104),
+	Color3.fromRGB(112, 58, 52),
+	Color3.fromRGB(96, 94, 90),
 }
 
 Catalog.Vehicles = {
@@ -53,8 +76,8 @@ Catalog.Vehicles = {
 		},
 	},
 	{
-		model = "Pickup",
-		weight = { 1600, 2300 },
+		model = "Truck",
+		weight = { 3200, 4600 },
 		spots = {
 			{ id = "Hood", label = "Hood" },
 			{ id = "LeftDoor", label = "Left door" },

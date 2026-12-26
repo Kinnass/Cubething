@@ -105,6 +105,22 @@ for class, events in {
 	end
 end
 
+Mock.voxels = {} -- the highest solid cell of every terrain column
+roblox.implementMethod("Terrain", "SetMaterialColor", function() end)
+roblox.implementMethod("Terrain", "WriteVoxels", function(_, region, cell, materials, occupancy)
+	local size, corner = region.size, region.corner
+	assert(#materials * cell == size.X and #materials[1] * cell == size.Y and #materials[1][1] * cell == size.Z, "voxel lists don't fit the region")
+	for i, layers in occupancy do
+		for k = 1, #layers[1] do
+			for j = #layers, 1, -1 do
+				if layers[j][k] > 0 then
+					table.insert(Mock.voxels, { corner.X + (i - 0.5) * cell, corner.Y + (j - 1 + layers[j][k]) * cell, corner.Z + (k - 0.5) * cell, materials[i][j][k].Name })
+					break
+				end
+			end
+		end
+	end
+end)
 roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(instance, name)
 	return Mock.signal(instance, "changed_" .. name)
 end)
@@ -178,7 +194,15 @@ function Mock.build(placePath)
 	local place = roblox.deserializePlace(fs.readFile(placePath))
 	local services = {
 		Players = place:GetService("Players"),
-		RunService = { RenderStepped = renderStepped, IsStudio = function() return true end },
+		RunService = {
+			RenderStepped = renderStepped,
+			IsStudio = function() return true end,
+			BindToRenderStep = function(_, _, priority, f)
+				assert(type(priority) == "number", "render priority must be a number")
+				renderStepped:Connect(f)
+			end,
+		},
+		ProximityPromptService = { PromptButtonHoldBegan = newSignal(), PromptButtonHoldEnded = newSignal() },
 		UserInputService = { InputBegan = newSignal() },
 		SoundService = place:GetService("SoundService"),
 		TweenService = {
@@ -217,6 +241,7 @@ function Mock.build(placePath)
 	roblox.implementProperty("Players", "PlayerAdded", function() return playerAdded end)
 	roblox.implementProperty("Players", "PlayerRemoving", function() return playerRemoving end)
 	local camera = roblox.Instance.new("Camera")
+	camera.CFrame = roblox.CFrame.new()
 	camera.ViewportSize = roblox.Vector2.new(1280, 720)
 	camera.Parent = place:GetService("Workspace")
 	place:GetService("Workspace").CurrentCamera = camera
@@ -245,6 +270,14 @@ function Mock.build(placePath)
 					return realm.require(module)
 				end,
 				os = { clock = function() return now end, time = os.time },
+				Region3 = {
+					new = function(low, high)
+						for _, axis in { "X", "Y", "Z" } do
+							assert(low[axis] % 4 == 0 and high[axis] % 4 == 0, "terrain regions must sit on the 4-stud grid")
+						end
+						return { corner = low, size = high - low }
+					end,
+				},
 				TweenInfo = { new = function(...) return { isTweenInfo = true, ... } end },
 				Random = {
 					new = function(seed)
@@ -265,7 +298,7 @@ function Mock.build(placePath)
 					end,
 				},
 			}
-			for _, name in { "Instance", "Enum", "CFrame", "Vector3", "Vector2", "UDim", "UDim2", "Color3" } do
+			for _, name in { "Instance", "Enum", "CFrame", "Vector3", "Vector2", "UDim", "UDim2", "Color3", "ColorSequence" } do
 				env[name] = roblox[name]
 			end
 			return env
@@ -305,7 +338,9 @@ function Mock.join(name, userId)
 	root.Name = "HumanoidRootPart"
 	root.CFrame = roblox.CFrame.new(0, 3, 8)
 	root.Parent = character
-	roblox.Instance.new("Humanoid").Parent = character
+	local humanoid = roblox.Instance.new("Humanoid")
+	humanoid.MoveDirection = roblox.Vector3.new(0, 0, 0)
+	humanoid.Parent = character
 	-- References only hold between instances that are already in the place.
 	character.Name = name
 	character.Parent = Mock.place:GetService("Workspace")

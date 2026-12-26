@@ -132,14 +132,26 @@ function Travelers.generate(rng, rules, index)
 		weight = rng:NextInteger(spec.weight[1] // 10, spec.weight[2] // 10) * 10,
 	}
 
+	-- The same face is used for the driver and the passport photo.
+	local look = {
+		skin = rng:NextInteger(1, #Catalog.Skins),
+		hair = rng:NextInteger(1, #Catalog.Hair),
+		coat = rng:NextInteger(1, #Catalog.Coats),
+		beard = rng:NextNumber() < 0.35,
+		glasses = rng:NextNumber() < 0.3,
+		hat = rng:NextNumber() < 0.4,
+	}
+
 	local traveler = {
 		role = role,
+		look = look,
 		vehicle = vehicle,
 		docs = {
 			passport = {
 				name = name,
 				nationality = nationality,
 				number = randomChars(rng, DIGITS, 7),
+				photo = look,
 				expires = rules.date + rng:NextInteger(5, 900),
 				stamp = if rules.needsStamp then nationality else nil,
 			},

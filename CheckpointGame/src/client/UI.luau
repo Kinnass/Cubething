@@ -5,15 +5,15 @@ local UI = {}
 
 local rgb = Color3.fromRGB
 UI.Colors = {
-	Panel = rgb(28, 33, 38),
-	PanelLight = rgb(42, 49, 56),
-	Text = rgb(238, 236, 228),
-	Muted = rgb(158, 166, 172),
-	Amber = rgb(232, 172, 62),
-	Good = rgb(74, 146, 90),
-	Bad = rgb(184, 62, 52),
-	Info = rgb(62, 104, 150),
-	Paper = rgb(240, 232, 212),
+	Panel = rgb(48, 38, 31),
+	PanelLight = rgb(74, 60, 48),
+	Text = rgb(238, 230, 212),
+	Muted = rgb(172, 158, 136),
+	Amber = rgb(222, 178, 96),
+	Good = rgb(78, 114, 70),
+	Bad = rgb(152, 52, 42),
+	Info = rgb(58, 86, 112),
+	Paper = rgb(232, 222, 198),
 	Ink = rgb(46, 42, 38),
 	InkMuted = rgb(122, 112, 98),
 }

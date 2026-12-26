@@ -43,7 +43,7 @@ local function dump3d(name)
 	end
 	local parts = {}
 	for _, item in Workspace:GetDescendants() do
-		if item:IsA("BasePart") and item.Transparency < 1 then
+		if item:IsA("BasePart") and item.Transparency < 1 and item.Name ~= "HumanoidRootPart" then
 			local text, back, face
 			local sign = item:FindFirstChild("Sign")
 			if sign then
@@ -62,7 +62,9 @@ local function dump3d(name)
 				color = { c.R, c.G, c.B },
 				alpha = 1 - item.Transparency,
 				neon = item.Material.Name == "Neon",
-				cylinder = item:IsA("Part") and item.Shape.Name == "Cylinder",
+				shape = if item.ClassName == "Part" then item.Shape.Name else item.ClassName,
+				material = item.Material.Name,
+				hand = item:FindFirstAncestor("ViewModel") ~= nil,
 				text = text,
 				face = face,
 				back = back,
@@ -71,6 +73,10 @@ local function dump3d(name)
 		end
 	end
 	fs.writeFile(DUMP .. "/" .. name .. ".world.json", serde.encode("json", parts))
+	if name == "start" then
+		fs.writeFile(DUMP .. "/terrain.json", serde.encode("json", Mock.voxels))
+		print(#parts .. " visible parts")
+	end
 end
 
 local function dumpUi(name, player)
@@ -90,7 +96,7 @@ local function dumpUi(name, player)
 			node.anchor = { item.AnchorPoint.X, item.AnchorPoint.Y }
 			node.visible, node.rotation = item.Visible, item.Rotation
 			node.bg, node.bgAlpha = rgb(item.BackgroundColor3), 1 - item.BackgroundTransparency
-			node.order = item.LayoutOrder
+			node.order, node.z, node.clip = item.LayoutOrder, item.ZIndex, item.ClipsDescendants
 		end
 		if item.ClassName == "TextLabel" or item.ClassName == "TextButton" then
 			node.text, node.textSize, node.ink = item.Text, item.TextSize, rgb(item.TextColor3)
@@ -168,7 +174,14 @@ do
 	local function top(part)
 		return part.CFrame.Position.Y + part.Size.Y / 2
 	end
-	check("road sits on top of the ground", math.abs(top(Workspace.Ground)) < 0.01 and top(Workspace.Checkpoint.Road) > 0.1, top(Workspace.Ground))
+	check("road sits on top of the ground", top(Workspace.Ground) < 0 and top(Workspace.Checkpoint.Road) > 0.1, top(Workspace.Ground))
+	local bump
+	for _, column in Mock.voxels do
+		if math.abs(column[3]) < 12 and math.abs(column[1]) < 240 and column[2] > -0.5 then
+			bump = column[1] .. ", " .. column[2]
+		end
+	end
+	check("no terrain pokes through the road", #Mock.voxels > 0 and bump == nil, bump)
 	check("players spawn beside the road", math.abs(Workspace.Spawn.CFrame.Position.Z) > 20, Workspace.Spawn.CFrame.Position)
 end
 local player = Mock.join("Tester", 1)
@@ -285,6 +298,20 @@ local function playCar(style)
 				break
 			end
 		end
+		if not dumped.scan then
+			dumped.scan = true
+			-- Hold the scan button long enough for the lamp to come up.
+			Mock.services.ProximityPromptService.PromptButtonHoldBegan:Fire(part.Reach.Scan)
+			Mock.signal(gui.Papers.Close, "Activated"):Fire()
+			Mock.advance(1)
+			dump3d("scan")
+			dumpUi("scan", player)
+			Mock.services.ProximityPromptService.PromptButtonHoldEnded:Fire(part.Reach.Scan)
+			Mock.services.ProximityPromptService.PromptButtonHoldBegan:Fire(part.Reach.Pry)
+			Mock.advance(1)
+			dump3d("pry")
+			Mock.services.ProximityPromptService.PromptButtonHoldEnded:Fire(part.Reach.Pry)
+		end
 	end
 	if not dumped.evidence and found then
 		dumped.evidence = true
@@ -349,8 +376,13 @@ for day = 1, 9 do
 	check("report panel shows", gui.Report.Visible)
 	if day == 1 then
 		dumpUi("report", player)
+	elseif day == 4 then
+		dumped = {} -- take the paper snapshots again once every document exists
 	end
 	print(string.format("day %d: %d cars, pay $%d", day, report.cars, report.pay))
+	if day == 6 then
+		dump3d("late")
+	end
 	flushErrors("day " .. day)
 end
 check("progress is saved", Mock.saved.player_1 and Mock.saved.player_1.day == 10)
@@ -509,7 +541,15 @@ end
 do
 	local VehicleBuilder = server.require(place:GetService("ServerScriptService").Server.VehicleBuilder)
 	for _, spec in Catalog.Vehicles do
-		local car = VehicleBuilder.build({ vehicle = { model = spec.model, color = "Red", plate = "AB-1234" } }, CFrame.new(), 1, vehicles)
+		local function top(part)
+			return part.CFrame.Position.Y + part.Size.Y / 2
+		end
+		local function bottom(part)
+			return part.CFrame.Position.Y - part.Size.Y / 2
+		end
+		local car = VehicleBuilder.build({ vehicle = { model = spec.model, color = "Red", plate = "AB-1234" }, look = { skin = 1, hair = 1, coat = 1 } }, CFrame.new(), vehicles)
+		local roof = car.model:FindFirstChild("CabRoof") or car.model.Roof
+		check(spec.model .. " driver fits under the roof", top(car.model.HairTop) < bottom(roof) + 0.05, top(car.model.HairTop) - bottom(roof))
 		local reaches = {}
 		for id, slot in car.spots do
 			local at = (slot.part.CFrame * slot.handle.CFrame).Position
@@ -519,7 +559,7 @@ do
 			end
 			reaches[id] = at
 		end
-		car.model:Destroy()
+		VehicleBuilder.destroy(car)
 	end
 end
 

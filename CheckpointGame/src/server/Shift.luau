@@ -154,7 +154,13 @@ local function finish(decision)
 		VehicleBuilder.fadeOut(car, 1)
 	end
 
-	car.model:Destroy()
+	if decision == "Arrest" or decision == "Caught" then
+		world.cell.add(state.traveler.look)
+		for _, item in state.found do
+			world.evidence.add(item)
+		end
+	end
+	VehicleBuilder.destroy(car)
 	world.gate.close()
 	world.spikes.raise(false)
 	world.setScale(nil)
@@ -209,6 +215,7 @@ local function onPapers()
 	end
 	state.papersTaken = true
 	VehicleBuilder.setPrompts(state.car, false, true)
+	VehicleBuilder.takePassport(state.car)
 	VehicleBuilder.say(state.car, state.traveler.line)
 	broadcast()
 	return true
@@ -256,7 +263,7 @@ function nextCar()
 	state.phase = "Arriving"
 
 	local start, bay = roadAt(Road.SpawnX), roadAt(Road.BayX)
-	local car = VehicleBuilder.build(state.traveler, start, rng:NextInteger(0, 99), world.vehicles)
+	local car = VehicleBuilder.build(state.traveler, start, world.vehicles)
 	state.car = car
 	car.papers.Triggered:Connect(function(player)
 		if onPapers() then
@@ -274,7 +281,7 @@ function nextCar()
 	broadcast()
 
 	-- The sun moves as the shift goes on.
-	TweenService:Create(Lighting, TweenInfo.new(4), { ClockTime = 7.5 + 10 * (state.index - 1) / state.total }):Play()
+	TweenService:Create(Lighting, TweenInfo.new(4), { ClockTime = 8.4 + 8.4 * (state.index - 1) / state.total }):Play()
 
 	drive(car, start, bay, Timing.Arrive, "Arrive")
 	task.wait(Timing.Arrive)
@@ -294,6 +301,8 @@ local function startShift(player)
 		return
 	end
 	world.startPrompt.Enabled = false
+	world.cell.clear()
+	world.evidence.clear()
 	state.day = data.day
 	state.rules = Rules.forDay(data.day)
 	state.total = state.rules.cars

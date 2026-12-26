@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local CarMover = require(script.Parent.CarMover)
+local FirstPerson = require(script.Parent.FirstPerson)
 local Hud = require(script.Parent.Hud)
 local Panels = require(script.Parent.Panels)
 local Papers = require(script.Parent.Papers)
@@ -35,6 +36,7 @@ Shop.create(gui, function(id)
 	Remotes.Buy:FireServer(id)
 end)
 Report.create(gui)
+FirstPerson.start(gui)
 
 local ping = UI.new("Sound", { Name = "Ping", SoundId = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Parent = SoundService })
 local pitches = { good = 1.3, bad = 0.6, alarm = 2, info = 1 }
@@ -43,6 +45,7 @@ local function render()
 	Hud.render(state, profile)
 	Papers.render(state)
 	Rulebook.render(state, profile)
+	FirstPerson.setReady(state.phase == "Inspecting" and state.docs ~= nil)
 end
 
 -- Better tools work faster, so each player's own prompts use their own upgrades.

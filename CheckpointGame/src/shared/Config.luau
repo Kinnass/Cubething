@@ -29,17 +29,17 @@ Config.WeightTolerance = 50
 
 -- The road runs along the X axis. Cars drive from SpawnX to ExitX.
 Config.Road = {
-	SpawnX = -240,
+	SpawnX = -274, -- inside the tunnel
 	BayX = 0,
 	GateX = 17,
 	LeverX = 32,
 	SpikesX = 120,
-	ExitX = 260,
+	ExitX = 276,
 }
 
 Config.Timing = {
-	Arrive = 5,
-	Leave = 4,
+	Arrive = 6,
+	Leave = 4.5,
 	RevWarning = 3, -- warning before a smuggler floors it
 	Flee = 4.5,
 	BetweenCars = 1.5,

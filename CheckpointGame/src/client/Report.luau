@@ -18,7 +18,7 @@ function Report.show(data)
 		Parent = body,
 		LayoutOrder = 0,
 		Size = UDim2.new(1, 0, 0, 44),
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Oswald,
 		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = if data.passed then UI.Colors.Good else UI.Colors.Bad,
@@ -39,7 +39,7 @@ function Report.show(data)
 			UI.text({
 				Position = UDim2.fromScale(0.6, 0),
 				Size = UDim2.new(0.4, 0, 1, 0),
-				Font = Enum.Font.GothamBold,
+				Font = Enum.Font.Oswald,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = line[2],
 			}),

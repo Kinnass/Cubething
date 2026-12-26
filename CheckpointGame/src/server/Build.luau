@@ -10,8 +10,9 @@ function Build.make(className, props, parent)
 	return instance
 end
 
+-- `extra` sets any other property. extra.Class picks another part class, such as WedgePart.
 function Build.part(parent, name, size, cframe, color, material, extra)
-	local part = Instance.new("Part")
+	local part = Instance.new(if extra and extra.Class then extra.Class else "Part")
 	part.Name = name
 	part.Anchored = true
 	part.Size = size
@@ -20,17 +21,52 @@ function Build.part(parent, name, size, cframe, color, material, extra)
 	part.Material = material or Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
+	-- Shadows from tiny details cost a lot and add nothing.
+	part.CastShadow = size.X + size.Y + size.Z > 2.5
 	if extra then
 		for key, value in extra do
-			part[key] = value
+			if key ~= "Class" then
+				part[key] = value
+			end
 		end
 	end
 	part.Parent = parent
 	return part
 end
 
+-- Returns a function that adds parts relative to `origin`.
+function Build.kit(parent, origin)
+	return function(name, size, offset, color, material, extra)
+		return Build.part(parent, name, size, origin * offset, color, material, extra)
+	end
+end
+
+-- Cylinders point along X. These turn them to stand up or lie sideways.
+Build.Upright = CFrame.Angles(0, 0, math.pi / 2)
+Build.Sideways = CFrame.Angles(0, math.pi / 2, 0)
+
+function Build.cylinder(extra)
+	local out = { Shape = Enum.PartType.Cylinder }
+	for key, value in extra or {} do
+		out[key] = value
+	end
+	return out
+end
+
+-- A thin bar from one point to another.
+function Build.bar(add, name, from, to, thickness, color, material)
+	local length = (to - from).Magnitude
+	return add(
+		name,
+		Vector3.new(thickness, thickness, length),
+		CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2),
+		color,
+		material
+	)
+end
+
 -- Text painted on one face of a part.
-function Build.sign(part, face, text, textColor, background, pixelsPerStud)
+function Build.sign(part, face, text, textColor, background, pixelsPerStud, font)
 	local gui = Build.make("SurfaceGui", {
 		Name = "Sign",
 		Face = face,
@@ -44,7 +80,7 @@ function Build.sign(part, face, text, textColor, background, pixelsPerStud)
 		BackgroundColor3 = background or Color3.new(1, 1, 1),
 		BackgroundTransparency = if background then 0 else 1,
 		BorderSizePixel = 0,
-		Font = Enum.Font.GothamBold,
+		Font = font or Enum.Font.Oswald,
 		Text = text,
 		TextColor3 = textColor,
 		TextScaled = true,

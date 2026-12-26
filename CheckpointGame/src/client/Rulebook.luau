@@ -10,7 +10,7 @@ local Rulebook = {}
 local rulesColumn, countryColumn, heading
 
 local function columnTitle(text)
-	return UI.text({ Size = UDim2.new(1, 0, 0, 24), Text = text, TextSize = 14, Font = Enum.Font.GothamBold, TextColor3 = UI.Colors.Muted, LayoutOrder = 0 })
+	return UI.text({ Size = UDim2.new(1, 0, 0, 24), Text = text, TextSize = 14, Font = Enum.Font.Oswald, TextColor3 = UI.Colors.Muted, LayoutOrder = 0 })
 end
 
 function Rulebook.create(gui)
@@ -66,6 +66,7 @@ function Rulebook.render(state, profile)
 				Size = UDim2.new(0, 34, 1, 0),
 				Text = country.symbol,
 				TextSize = 26,
+				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextColor3 = if banned then Color3.new(1, 1, 1) else country.color,
 			}),
@@ -74,7 +75,7 @@ function Rulebook.render(state, profile)
 				Size = UDim2.new(1, -56, 1, 0),
 				Text = country.name .. (if banned then "  BANNED TODAY" else ""),
 				TextSize = 15,
-				Font = Enum.Font.GothamBold,
+				Font = Enum.Font.Oswald,
 				TextColor3 = if banned then Color3.new(1, 1, 1) else UI.Colors.Ink,
 			}),
 		})

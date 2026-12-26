@@ -14,7 +14,7 @@ function Shop.create(gui, onBuy)
 	body, heading = Panels.create(gui, "Shop", "EQUIPMENT LOCKER", Vector2.new(640, 360), UDim2.fromScale(0.5, 0.52), Vector2.new(0.5, 0.5))
 	UI.list(12).Parent = body
 	for i, upgrade in Upgrades.List do
-		local name = UI.text({ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -190, 0, 24), TextSize = 18, Font = Enum.Font.GothamBold })
+		local name = UI.text({ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -190, 0, 24), TextSize = 18, Font = Enum.Font.Oswald })
 		local now = UI.text({ Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -190, 0, 18), TextSize = 13, TextColor3 = UI.Colors.Muted })
 		local after = UI.text({ Position = UDim2.fromOffset(16, 53), Size = UDim2.new(1, -190, 0, 18), TextSize = 13, TextColor3 = UI.Colors.Amber })
 		local buy = UI.button({
