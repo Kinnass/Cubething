@@ -46,7 +46,7 @@ var RS=(function(){
     want=want.filter(function(z){return (waiters[z]||[]).length||q(z).length<KEEP});
     if(!pz)return;busy=true;
     lib().get(EV[pz]).then(function(sc){busy=false;sc=String(sc).trim();
-      var w=waiters[pz];if(w&&w.length)w.shift()(sc);else{q(pz).push(sc);save();subs.forEach(function(f){try{f(pz)}catch(e){}})}
+      var w=waiters[pz];if(w&&w.length)w.shift()(pz=='fto'?ftoTurn(sc,rnd(24)):sc);else{q(pz).push(sc);save();subs.forEach(function(f){try{f(pz)}catch(e){}})}
       tick()},function(e){busy=false;giveUp(e)});
   }
   function fill(pz){if(!EV[pz])return;if(want.indexOf(pz)<0)want.push(pz);tick()}
@@ -59,19 +59,30 @@ var RS=(function(){
     has:function(pz){return !!EV[pz]},
     ready:function(){return !!lib()&&!failed},failed:function(){return failed},
     /* a scramble now, or null while one is being made (fill() is already asked for) */
-    take:function(pz){if(!EV[pz])return null;if(failed)return fallback(pz);var a=q(pz),sc=a.length?a.shift():null;if(sc)save();fill(pz);return sc},
+    take:function(pz){if(!EV[pz])return null;if(failed)return fallback(pz);var a=q(pz),sc=a.length?a.shift():null;if(sc)save();fill(pz);return sc&&pz=='fto'?ftoTurn(sc,rnd(24)):sc},
     /* a scramble, waiting for one if needed */
     get:function(pz){var sc=this.take(pz);if(sc)return Promise.resolve(sc);return new Promise(function(res){(waiters[pz]=waiters[pz]||[]).push(res);fill(pz)})},
     fill:fill,on:function(f){subs.push(f)},
     count:function(pz){return q(pz).length},
     /* the daily scramble of a date (YYYY-MM-DD) and event: the same on every phone */
     daily:function(pz,date){if(!EV[pz])return Promise.resolve(seededMove('cubetime-daily|'+date+'|'+pz,pz));
-      var go=function(){return lib().daily(date,EV[pz]).then(function(v){return v||seededMove('cubetime-daily|'+date+'|'+pz,pz)}).catch(function(e){console.warn('daily scramble failed',e);return seededMove('cubetime-daily|'+date+'|'+pz,pz)})};
+      var go=function(){return lib().daily(date,EV[pz]).then(function(v){return v?(pz=='fto'?ftoMix(v):v):seededMove('cubetime-daily|'+date+'|'+pz,pz)}).catch(function(e){console.warn('daily scramble failed',e);return seededMove('cubetime-daily|'+date+'|'+pz,pz)})};
       if(lib())return go();if(failed)return Promise.resolve(seededMove('cubetime-daily|'+date+'|'+pz,pz));
       return new Promise(function(res){var done=false;window.addEventListener('rslib-ready',function(){if(!done){done=true;res(go())}});
         subs.push(function(z){if(z===null&&!done){done=true;res(seededMove('cubetime-daily|'+date+'|'+pz,pz))}})})}
   };
 })();
+/* FTO: the random-state solver ends with a phase that only turns U R F L D B, so its scrambles read like 3x3 ones.
+   Renaming the faces by one of the 24 rotations of the octahedron gives the same kind of scramble for the rotated
+   (still uniformly random) state, with moves on all 8 faces. In the basis of the puzzle's vertex axes every face
+   normal is a sign vector (U = +++), and every rotation is a signed permutation with determinant +1. */
+var FTOF={U:[1,1,1],R:[1,-1,1],F:[-1,-1,1],L:[-1,1,1],D:[-1,-1,-1],BL:[-1,1,-1],B:[1,1,-1],BR:[1,-1,-1]};
+var FTOSYM=(function(){var P=[[0,1,2],[1,2,0],[2,0,1],[0,2,1],[2,1,0],[1,0,2]],out=[];
+  P.forEach(function(p,pi){for(var m=0;m<8;m++){var sg=[m&1?-1:1,m&2?-1:1,m&4?-1:1];if((pi<3?1:-1)*sg[0]*sg[1]*sg[2]<0)continue;
+    var map={};for(var f in FTOF){var x=FTOF[f],y=[sg[0]*x[p[0]],sg[1]*x[p[1]],sg[2]*x[p[2]]];for(var g in FTOF)if(FTOF[g]+''==y+'')map[f]=g}out.push(map)}});
+  return out})();
+function ftoTurn(scr,k){var m=FTOSYM[((k%24)+24)%24];return String(scr).split(/\s+/).filter(Boolean).map(function(t){var r=t.match(/^(BL|BR|[URFLDB])(.*)$/);return r?m[r[1]]+r[2]:t}).join(' ')}
+function ftoMix(scr){var h=0;for(var i=0;i<scr.length;i++)h=Math.imul(h^scr.charCodeAt(i),2654435761)>>>0;return ftoTurn(scr,h%24)}
 /* the older random-move generators: used by the node tools, and only if the worker cannot start in this browser */
 function fallback(pz){return randomMove(pz)}
 /* last resort for the daily scramble when the scrambler cannot run: random moves from a seeded source, still the same everywhere */
@@ -329,4 +340,4 @@ function xcrossSolve(scr,face,slot,maxLen){
 }
 var OPP={U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
 
-if(typeof module!='undefined')module.exports={scramble,randomMove,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};
+if(typeof module!='undefined')module.exports={scramble,randomMove,ftoTurn,FTOSYM,trainScramble,cubeState,netGrid,f2lSolved,uOriented,invert,PLL,OLL,toFaceMoves,cleanMoves,crossSolve,crossOnBottom,xcrossSolve,nxn,applyMoves,solvedCube,moveSpec};
