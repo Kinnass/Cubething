@@ -777,10 +777,10 @@ function streakInfo(){const today=dayKey(Date.now()),mk=state.solves.length+'|'+
   let best=0,run=0,prev=null;for(const k of [...days].sort()){run=prev&&dayBack(k,1)==prev?run+1:1;if(run>best)best=run;prev=k}
   return stkMemo={mk,cur,best,today:days.has(today),days,total:days.size}}
 const dailyPz=()=>{const p=ses().puzzle;return p=='333fm'?'333':p};
-/* the daily scramble: one random-state scramble per day and event, kept once made ('' while it is being made) */
-function dailyScr(pz,k,got){k=k||dayKey(Date.now());const D=LS.get('cl.daily',{}),id=k+'|'+pz;if(D[id])return D[id];
-  const sc=got||(RS.has(pz)?RS.take(pz):scramble(pz));if(!sc)return '';
-  for(const x of Object.keys(D))if(x.slice(0,10)<dayBack(k,3))delete D[x];D[id]=sc;LS.set('cl.daily',D);return sc}
+/* the daily scramble: derived from the date and event, so everyone gets the same one ('' until it is made) */
+function dailyScr(pz,k){return LS.get('cl.daily2',{})[(k||dayKey(Date.now()))+'|'+pz]||''}
+function dailyLoad(pz,k){k=k||dayKey(Date.now());return RS.daily(pz,k).then(sc=>{const D=LS.get('cl.daily2',{});
+  for(const x of Object.keys(D))if(x.slice(0,10)<dayBack(k,3))delete D[x];D[k+'|'+pz]=sc;LS.set('cl.daily2',D);return sc})}
 const dailyOf=(pz,k)=>state.solves.filter(x=>x.dly==k&&x.pz==pz).sort((a,b)=>a.d-b.d)[0];
 let dailyArm=null;
 const FLAME='<path d="M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.2-5.3 3.6-7.4.3 1.6 1.2 2.6 2.2 3.1C11.4 7.4 12.7 4.4 15.5 2.5c-.4 2.9.9 4.6 2 6.4 1 1.6 1 3.4 1 4.6 0 4.4-2.6 8-6.5 8z"/>';
@@ -791,7 +791,7 @@ function untilMidnight(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);c
 function todaySheet(){
   const st=streakInfo(),today=dayKey(Date.now()),pz=dailyPz(),sc=dailyScr(pz),mine=dailyOf(pz,today);
   if(!sc){openSheet('Today','<p class="mut" style="text-align:center;margin:30px 0">Generating today’s random-state scramble…</p>',()=>{});
-    RS.get(pz).then(v=>{dailyScr(pz,today,v);const t=$('#sheet .sh-h h3');if($('#sheet').classList.contains('on')&&t&&t.textContent=='Today')todaySheet()});return}
+    dailyLoad(pz,today).then(()=>{const t=$('#sheet .sh-h h3');if($('#sheet').classList.contains('on')&&t&&t.textContent=='Today')todaySheet()});return}
   const wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const week=[6,5,4,3,2,1,0].map(n=>{const k=dayBack(today,n),d=new Date(k+'T12:00:00');return `<div class="wk ${st.days.has(k)?'on':''} ${n==0?'now':''}"><i>${st.days.has(k)?`<svg viewBox="0 0 24 24">${FLAME}</svg>`:''}</i><span>${wd[d.getDay()]}</span></div>`}).join('');
   const msg=st.today?(st.cur>1?'Done for today. See you tomorrow!':'Streak started. Come back tomorrow!'):st.cur?'Save a solve today to keep it going.':'Save a solve today to start one.';
@@ -803,7 +803,7 @@ function todaySheet(){
       <div style="text-align:right"><div class="cap mut">BEST</div><b>${st.best}</b></div></div>
       <div class="wkrow">${week}</div></div>
     <div class="card" style="margin-top:12px"><div class="row"><b style="font-size:18px;flex:1">Daily scramble</b><span class="chip">${esc(PZN[pz]||pz)}</span></div>
-      <div class="row" style="align-items:flex-end;margin-top:6px"><div class="mut" style="flex:1;font-size:14px">A new random-state scramble every day. The first try counts.</div>
+      <div class="row" style="align-items:flex-end;margin-top:6px"><div class="mut" style="flex:1;font-size:14px">Same scramble for everyone today. The first try counts.</div>
         <div style="text-align:center"><div class="cdn" id="dCount">${cd.map(x=>`<b>${x}</b>`).join('<span>:</span>')}</div><div class="mut" style="font-size:12px">until a new one</div></div></div>
       <div class="scrl ${pz=='minx'?'minx':''}" style="margin-top:12px">${esc(sc)}</div>
       ${pv(pz,sc)?`<div style="margin:12px auto 0;max-width:260px">${pv(pz,sc)}</div>`:''}
@@ -986,7 +986,7 @@ if(window.FMC){FMC.init({ses,solvesOf,val,lab,fmt:x=>fmt(x),renderTimer:()=>{if(
   addFm(o){const so={id:rid(),sid:o.sid,t:o.t,p:o.p,fm:o.fm,d:Date.now(),s:o.s,pz:'333fm',sol:o.sol,steps:o.steps,dur:o.dur};if(o.c)so.c=o.c;putSolve(so);lastId=so.id;
     if(!o.own&&o.sid==S.cur){if(curScr)prevScrs.push(curScr);curScr=genScr()}}})}
 RS.on(()=>{if(!timerOnly&&!curScr&&T.st=='idle'&&!sesTrain(ses())){curScr=genScr();if(curScr&&ui.tab=='timer')renderTimer()}});
-applyTheme();curScr=genScr();render();[...new Set(state.sessions.map(x=>x.puzzle))].forEach(z=>RS.fill(z));if(window.FMC&&fmSes(ses()))FMC.resume();
+applyTheme();curScr=genScr();render();[...new Set(state.sessions.map(x=>x.puzzle))].forEach(z=>RS.fill(z));try{localStorage.removeItem('cl.daily')}catch(e){}if(!dailyScr(dailyPz()))dailyLoad(dailyPz()).catch(()=>{});if(window.FMC&&fmSes(ses()))FMC.resume();
 /* an export shared to CubeTime from another app ("Share" or "Open with") */
 window.onSharedImport=()=>{let t='';try{t=AB&&AB.takeShared?AB.takeShared():''}catch(e){}if(!t)return;
   try{toast(bulk(()=>importBackup(t)),6000);lastId=null;render()}catch(e){toast('Couldn’t find any solve times in what was shared',4000)}};

@@ -63,11 +63,21 @@ var RS=(function(){
     /* a scramble, waiting for one if needed */
     get:function(pz){var sc=this.take(pz);if(sc)return Promise.resolve(sc);return new Promise(function(res){(waiters[pz]=waiters[pz]||[]).push(res);fill(pz)})},
     fill:fill,on:function(f){subs.push(f)},
-    count:function(pz){return q(pz).length}
+    count:function(pz){return q(pz).length},
+    /* the daily scramble of a date (YYYY-MM-DD) and event: the same on every phone */
+    daily:function(pz,date){if(!EV[pz])return Promise.resolve(seededMove('cubetime-daily|'+date+'|'+pz,pz));
+      var go=function(){return lib().daily(date,EV[pz]).then(function(v){return v||seededMove('cubetime-daily|'+date+'|'+pz,pz)}).catch(function(e){console.warn('daily scramble failed',e);return seededMove('cubetime-daily|'+date+'|'+pz,pz)})};
+      if(lib())return go();if(failed)return Promise.resolve(seededMove('cubetime-daily|'+date+'|'+pz,pz));
+      return new Promise(function(res){var done=false;window.addEventListener('rslib-ready',function(){if(!done){done=true;res(go())}});
+        subs.push(function(z){if(z===null&&!done){done=true;res(seededMove('cubetime-daily|'+date+'|'+pz,pz))}})})}
   };
 })();
 /* the older random-move generators: used by the node tools, and only if the worker cannot start in this browser */
 function fallback(pz){return randomMove(pz)}
+/* last resort for the daily scramble when the scrambler cannot run: random moves from a seeded source, still the same everywhere */
+function seededMove(seed,pz){var h=1779033703^seed.length;for(var i=0;i<seed.length;i++){h=Math.imul(h^seed.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  var a=h>>>0,r=Math.random;Math.random=function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  try{return randomMove(pz)}finally{Math.random=r}}
 function scramble(pz,train){
   if(train&&(pz=='333'||pz=='333oh'))return trainScramble(train);
   if(typeof window!='undefined'&&RS.has(pz))return RS.take(pz)||'';
