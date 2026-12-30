@@ -63,5 +63,12 @@ for(const [k,o] of [['OLL',C.OLL],['PLL',C.PLL]])for(const nm in o){const r=chec
       const m=/Case: (\d+c\d+e)/.exec(ex.steps[0].note);if(m&&lab(base)!=m[1])err('case label '+m[1]+' but the cube shows '+lab(base))}}
   for(const [t,c] of [['R','4c2e'],["R U R'",'3c1e'],["R U' R'",'3c1e'],["R' U R",'3c1e'],["R U2 R'",'4c1e'],["R F2 R'",'4c1e'],['R L','8c4e']]){
     const s=K.run(K.ID(),K.invAlg(t));if(lab(s)!=c||!isDR(K.run(s,t))){bad++;console.log('333fm trigger '+t+': not '+c)}}}
+/* Skewb NS / EG-2: the case (inverse of the alg) must be what the set says, and the alg must solve it */
+{const S9=require('../web/js/algs-gen9.js'),G=P.get('skewb'),inv=a=>a.split(' ').filter(Boolean).reverse().map(m=>m.endsWith("'")?m.slice(0,-1):m+"'").join(' ');
+  for(const set of S9)for(const [nm,alg] of set.cases){const st=P.state('skewb',inv(alg));const err=m=>{bad++;console.log(`skewb ${set.id} ${nm}: ${m}`)};
+    const face=G.st.every((x,j)=>x.n[1]!=1||st[j]=='U'),layer=G.st.every((x,j)=>x.p[1]<=0||st[j]==x.f);
+    if(/^ns-/.test(set.id)&&!layer)err('top layer is not solved');if(/^eg2-/.test(set.id)&&!(face&&!layer))err('not a face-solved, corners-swapped case');
+    const fin=P.state('skewb',inv(alg)+' '+alg);if(!G.st.every((x,j)=>fin[j]==x.f))err('does not solve it');
+    if(/^ns-(\d)/.test(set.id)){const n=+set.id.slice(3),u=G.st.filter((x,j)=>x.k.startsWith('c')&&st[j]!=x.f).length;if(u!=n)err(u+' centres unsolved, set says '+n)}}}
 console.log(bad?bad+' problems':'all good');
 module.exports={check,diff};
