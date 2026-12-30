@@ -16,7 +16,7 @@ const EXTRA=[
 const SETS=[];{
   const g3=[...(typeof ALG_GEN3!='undefined'?ALG_GEN3:[]),...(typeof ALG_GEN4!='undefined'?ALG_GEN4:[]),...(typeof ALG_GEN5!='undefined'?ALG_GEN5:[]),...(typeof ALG_GEN6!='undefined'?ALG_GEN6:[]),...(typeof ALG_GEN7!='undefined'?ALG_GEN7:[]),...(typeof ALG_GEN8!='undefined'?ALG_GEN8:[])],ids3=new Set(g3.flatMap(s=>[s.id,...(s.replaces||[])]));
   const all=[...ALG_SRC.filter(s=>!ids3.has(s.id)),...g3,...ALG_GEN.filter(s=>!ids3.has(s.id)&&!(typeof ALG_GEN6!='undefined'&&/^[45]bf$|^555bf$|^444bf$/.test(s.ev))),...(typeof ALG_GEN2!='undefined'?ALG_GEN2:[]).filter(s=>!ids3.has(s.id))],byId={};all.forEach(s=>byId[s.id]=s);
-  for(const s of all.concat(EXTRA)){let set=s;
+  for(const s of all.concat(EXTRA,typeof ALG_FMC!='undefined'?ALG_FMC:[])){let set=s;
     if(s.from&&byId[s.from]&&!s.cases)set={...byId[s.from],...s,id:s.id||s.ev+'-'+s.from,cases:byId[s.from].cases};
     else if(s.from=='OLL')set={...s,cases:Object.entries(OLL).map(([k,a])=>['OLL '+k,a])};
     else if(s.from=='PLL')set={...s,cases:Object.entries(PLL).map(([k,a])=>[k+' perm',a])};
@@ -67,7 +67,7 @@ function f2lSVG(setup){// U face on top, F and R faces below it
 }
 function diagram(s,alg){
   try{if(pk(s)&&window.pzPreview)return pzPreview(pk(s),setupOf(s,alg),{top:pk(s)=='minx'});/* non-cube puzzles: the flat preview of preview.js */
-    const n=pzOf(s);if(!n||s.kind=='text')return '';const su=setupOf(s,alg);
+    const n=pzOf(s);if(!n||s.kind=='text'||s.kind=='tut')return '';const su=setupOf(s,alg);
     if(s.kind=='f2l')return f2lSVG(su);
     if(n<=3&&['ll','pll','ll2','pbl2'].includes(s.kind))return topSVG(n,su,s.kind=='ll'&&n==3&&!s.color&&s.id!='coll');
     if(n>=4||s.kind=='swap'||s.kind=='cyc'||s.kind=='eg')return netSVG(n,su);
@@ -79,7 +79,7 @@ const saveA=()=>LS.set('cl.algui',A);
 const stats=s=>{let l=0,g=0;for(const c of s.cases){const p=P(s,c).s;if(p==2)l++;else if(p==1)g++}return{l,g,n:s.cases.length}};
 window.renderAlgs=function(){
   const el=$('#v-algs');const set=A.set&&SETS.find(s=>s.id==A.set&&s.ev==A.ev);
-  const card=(s,attr,sub)=>{const t=stats(s);return `<button class="alc" ${attr}><div style="flex:1"><b>${esc(s.name)}</b><small>${sub?sub+' · ':''}${t.n} ${s.kind=='text'?'notes':'algs'} · ${esc(s.desc||'')}</small>${s.kind=='text'?'':`<div class="prog" aria-label="${t.l} of ${t.n} learned"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div><small style="margin-top:4px">${t.l} learned · ${t.g} learning</small>`}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`};
+  const card=(s,attr,sub)=>{const t=stats(s);return `<button class="alc" ${attr}><div style="flex:1"><b>${esc(s.name)}</b><small>${sub?sub+' · ':''}${t.n} ${s.kind=='text'?'notes':s.kind=='tut'?'lessons':'algs'} · ${esc(s.desc||'')}</small>${s.kind=='text'||s.kind=='tut'?'':`<div class="prog" aria-label="${t.l} of ${t.n} learned"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div><small style="margin-top:4px">${t.l} learned · ${t.g} learning</small>`}</div><svg viewBox="0 0 24 24" class="ico chev">${IC.chev}</svg></button>`};
   const listCards=(ev,g)=>{const seen=new Set();return setsOf(ev).filter(s=>g?s.group==g:true).map(s=>{
     if(!g&&s.group){if(seen.has(s.group))return '';seen.add(s.group);const G=groupSet(ev,s.group);return card(G,`data-grp="${esc(s.group)}"`,setsOf(ev).filter(x=>x.group==s.group).length+' parts')}
     return card(s,`data-set="${esc(s.id)}"`)}).join('')};
@@ -101,24 +101,25 @@ window.renderAlgs=function(){
     $$('[data-grp]',el).forEach(b=>b.onclick=()=>{A.grp=b.dataset.grp;saveA();renderAlgs();el.scrollTop=0});
     const on=$('.evs .on',el);if(on)on.scrollIntoView({inline:'center',block:'nearest'});
     return}
-  const t=stats(set),txt=set.kind=='text';
+  const t=stats(set),tut=set.kind=='tut',txt=set.kind=='text'||tut;
   const shown=set.cases.filter(c=>A.filt=='all'||(A.filt=='learn'?P(set,c).s<2:P(set,c).s==2));
   el.innerHTML=`<div class="hdr"><button class="btn sm tint" id="aBack">${I(IC.back)}${esc(set.group&&A.grp==set.group?set.group:EVENTS.find(e=>e[0]==A.ev)[1])}</button><span class="sp"></span>${txt?'':`<button class="btn sm tint" id="aDrill">${I(IC.timer)}Drill</button>`}</div>
     <h1>${esc(set.name)}</h1><p class="mut" style="margin:-4px 0 10px">${esc(set.desc||'')}</p>
     ${txt?'':`<div class="row" style="justify-content:space-between"><div class="seg filt">${[['all','All'],['learn','To learn'],['done','Learned']].map(([k,l])=>`<button data-f="${k}" class="${A.filt==k?'on':''}">${l}</button>`).join('')}</div>
     <div class="lgd"><span><i class="st0"></i>New</span><span><i class="st1"></i>Learning</span><span><i class="st2"></i>Learned</span></div></div>
     <div class="prog"><i style="width:${(t.l/t.n*100).toFixed(1)}%"></i></div>`}
-    <div class="cases">${shown.map(c=>{const p=P(set,c),i=set.cases.indexOf(c);return `<button class="case" data-c="${i}">${txt?'':`<i class="st${p.s||0}"></i>`}${txt?'':`<div class="dg">${diagram(set,c[1])}</div>`}<span class="nm">${esc(c[0])}</span><span class="${txt?'':'al'}">${esc(c[1])}</span>${p.b?`<small class="mut">Best ${fmt(p.b)}</small>`:''}</button>`}).join('')||'<p class="mut">Nothing here yet.</p>'}</div>`;
+    <div class="cases">${shown.map(c=>{const p=P(set,c),i=set.cases.indexOf(c);return `<button class="case" data-c="${i}">${txt?'':`<i class="st${p.s||0}"></i>`}${txt?'':`<div class="dg">${diagram(set,c[1])}</div>`}<span class="nm">${tut?`${i+1}. `:''}${esc(c[0])}</span><span class="${txt?'':'al'}">${esc(c[1])}</span>${tut?`<small class="tint-t">Read${c[3]?' · example':''} ›</small>`:''}${p.b?`<small class="mut">Best ${fmt(p.b)}</small>`:''}</button>`}).join('')||'<p class="mut">Nothing here yet.</p>'}</div>`;
   $('#aBack',el).onclick=()=>{A.set=null;if(A.grp!=set.group)A.grp=null;saveA();renderAlgs();el.scrollTop=0};
   $$('[data-f]',el).forEach(b=>b.onclick=()=>{A.filt=b.dataset.f;saveA();renderAlgs()});
   const d=$('#aDrill',el);if(d)d.onclick=()=>drill(set);
   if(!txt)$$('[data-c]',el).forEach(b=>b.onclick=()=>caseSheet(set,set.cases[+b.dataset.c]));
+  if(tut)$$('[data-c]',el).forEach(b=>b.onclick=()=>lessonSheet(set,+b.dataset.c));
 };
 /* ---------- 3D cube: shared by the case sheet and the drill ---------- */
 /* the non-cube puzzles with a 3D model: their kind of set -> the model */
 const PK={pyr:'pyram',sk:'skewb',minx:'minx',fto:'fto',sq1:'sq1',clock:'clock'};
 const pk=s=>PK[s.kind]||null;
-const is3dSet=s=>pk(s)?!!(pk(s)=='sq1'?window.Sq13D:pk(s)=='clock'?window.Clock3D:window.Puzzle3D):!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text'].includes(s.kind);
+const is3dSet=s=>pk(s)?!!(pk(s)=='sq1'?window.Sq13D:pk(s)=='clock'?window.Clock3D:window.Puzzle3D):!!window.Cube3D&&pzOf(s)>=2&&pzOf(s)<=7&&/^(222|333|444|555|666|777)/.test(s.ev)&&!['minx','text','tut'].includes(s.kind);
 /* the start position: cubes take the plain inverse (so algs with rotations still end solved), the others their own setup */
 const make3d=(host,set,setup,alg)=>{const k=pk(set);if(k=='sq1')return Sq13D(host,{setup,alg});if(k=='clock')return Clock3D(host,{setup,alg});
   return k?Puzzle3D(host,{kind:k,setup,alg}):Cube3D(host,{n:pzOf(set),setup,alg,colors:c=>COL[Z2[c]]})};
@@ -130,6 +131,21 @@ function c3Mark(sh,c3,chips){if(!c3)return;const i=c3.index;if(chips)chips.query
 function c3Wire(sh,get,mark){
   $('#c3R',sh).onclick=()=>{const c=get();if(c){c.reset();mark()}};$('#c3B',sh).onclick=()=>{const c=get();if(c)c.step(-1)};$('#c3F',sh).onclick=()=>{const c=get();if(c)c.step(1)};
   $('#c3P',sh).onclick=()=>{const c=get();if(c){c.toggle();mark()}}}
+/* ---------- FMC lessons: text, then an example solve with the cube after every step ---------- */
+function fmtLesson(t){return t.split(/\n\s*\n/).map(par=>{const L=par.split('\n');const li=L.every(x=>x.startsWith('• '));
+  const f=x=>esc(x).replace(/`([^`]+)`/g,'<code class="mv">$1</code>');
+  return li?`<ul class="ls">${L.map(x=>`<li>${f(x.slice(2))}</li>`).join('')}</ul>`:`<p>${L.map(f).join('<br>')}</p>`}).join('')}
+function lessonSheet(set,i){
+  const c=set.cases[i],ex=c[3],net=a=>`<div class="lnet">${netSVG(3,a)}</div>`;let exh='';
+  if(ex){const N=[],Iv=[];let h=`<div class="sh-s">EXAMPLE</div><div class="lstep"><b>Scramble</b><code class="mv">${esc(ex.scr)}</code>${net(ex.scr)}</div>`;
+    for(const st of ex.steps){(st.side=='i'?Iv:N).push(st.m);
+      const state=st.side=='i'?(invert(ex.scr+' '+N.join(' '))+' '+Iv.join(' ')):(ex.scr+' '+N.join(' '));
+      h+=`<div class="lstep ${st.side=='i'?'inv':''}"><b>${esc(st.l)}</b>${st.side=='i'?'<span class="chip">inverse</span>':''}<code class="mv">${st.side=='i'?'('+esc(st.m)+')':esc(st.m)}</code><p>${fmtLesson(st.note).replace(/^<p>|<\/p>$/g,'')}</p>${net(state)}</div>`}
+    const n=ex.sol.split(' ').length;
+    h+=`<div class="lstep"><b>Solution: ${n} moves</b><code class="mv">${esc(ex.sol)}</code>${net(ex.scr+' '+ex.sol)}<div class="row" style="margin-top:8px"><button class="btn sm tint" id="lCp">${I(IC.copy)}Copy scramble</button></div></div>`;exh=h}
+  openSheet(c[0],`<div class="lesson">${fmtLesson(c[2])}${exh}</div>
+    <div class="row" style="margin-top:14px">${i>0?`<button class="btn tint" id="lPv">${I(IC.back)}${esc(set.cases[i-1][0])}</button>`:''}<span class="sp"></span>${i<set.cases.length-1?`<button class="btn pri" id="lNx">${esc(set.cases[i+1][0])} ›</button>`:''}</div>`,sh=>{
+    const pv=$('#lPv',sh),nx=$('#lNx',sh),cp=$('#lCp',sh);if(pv)pv.onclick=()=>lessonSheet(set,i-1);if(nx)nx.onclick=()=>lessonSheet(set,i+1);if(cp)cp.onclick=()=>copy(ex.scr)})}
 function caseSheet(set,c){
   const p=P(set,c),su=setupOf(set,c[1]),d3=is3dSet(set),has2=!!diagram(set,c[1]);let c3=null,v3=d3&&(!has2||LS.get('cl.c3v','3d')=='3d');
   openSheet(c[0],`${d3&&has2?`<div class="seg" id="cV" style="width:fit-content;margin:0 auto 6px"><button data-v="3d">3D</button><button data-v="2d">Diagram</button></div>`:''}

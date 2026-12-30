@@ -48,5 +48,20 @@ for(const set of SRC.concat(GEN)){if(['pyr','sk'].includes(set.kind))continue;if
     if(!r&&/^l2e/.test(set.id)){const c=cases.find(x=>x[1]==alg),su=c[2]||C.invert?.(alg)||'';if(c[2]){if(paired(set.n,su))r='setup is already paired';else if(!paired(set.n,su+' '+alg))r='does not pair the edges'}}
     if(r){bad++;console.log(`${set.ev} ${set.id} ${nm}: ${r}  [${alg}]`)}}}
 for(const [k,o] of [['OLL',C.OLL],['PLL',C.PLL]])for(const nm in o){const r=check(k=='PLL'?'pll':'ll',o[nm]);if(r){bad++;console.log(`333 ${k} ${nm}: ${r}`)}}
+/* FMC lessons: each example must really solve its scramble, NISS solutions must be normal + inverted inverse moves,
+   and the DR cases named in the text must be what the cube shows */
+{const K=require('./cubie.js'),FM=require('../web/js/algs-fmc.js');
+  const solved=s=>s.cp.every((x,i)=>x==i)&&s.co.every(x=>!x)&&s.ep.every((x,i)=>x==i)&&s.eo.every(x=>!x);
+  const isDR=s=>s.eo.every(x=>!x)&&s.co.every(x=>!x)&&[8,9,10,11].every(i=>s.ep[i]>=8);
+  const lab=s=>s.co.filter(x=>x).length+'c'+[8,9,10,11].filter(i=>s.ep[i]<8).length+'e';
+  for(const set of FM)for(const c of set.cases){const ex=c[3];if(!ex)continue;const err=m=>{bad++;console.log(`333fm ${set.id} ${c[0]}: ${m}`)};
+    const N=ex.steps.filter(x=>x.side!='i').map(x=>x.m).join(' '),Iv=ex.steps.filter(x=>x.side=='i').map(x=>x.m).join(' ');
+    const want=K.clean((N+' '+(Iv?K.invAlg(Iv):'')).trim());if(K.clean(ex.sol)!=want)err('solution is not normal + inverted inverse moves');
+    if(!solved(K.run(K.ID(),ex.scr+' '+ex.sol)))err('example does not solve the scramble');
+    const st=ex.steps.find(x=>/^DR/.test(x.l)||/DR on/.test(x.l));if(st){const pre=ex.steps.slice(0,ex.steps.indexOf(st)).filter(x=>x.side!='i').map(x=>x.m).join(' ');
+      const base=st.side=='i'?K.run(K.ID(),K.invAlg(ex.scr+' '+pre)):K.run(K.ID(),ex.scr+' '+pre);if(!isDR(K.run(base,st.m)))err('DR step does not reach DR');
+      const m=/Case: (\d+c\d+e)/.exec(ex.steps[0].note);if(m&&lab(base)!=m[1])err('case label '+m[1]+' but the cube shows '+lab(base))}}
+  for(const [t,c] of [['R','4c2e'],["R U R'",'3c1e'],["R U' R'",'3c1e'],["R' U R",'3c1e'],["R U2 R'",'4c1e'],["R F2 R'",'4c1e'],['R L','8c4e']]){
+    const s=K.run(K.ID(),K.invAlg(t));if(lab(s)!=c||!isDR(K.run(s,t))){bad++;console.log('333fm trigger '+t+': not '+c)}}}
 console.log(bad?bad+' problems':'all good');
 module.exports={check,diff};
